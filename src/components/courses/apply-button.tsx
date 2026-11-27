@@ -10,7 +10,11 @@ type ApplyButtonProps = {
   label?: string;
 };
 
-export default function ApplyButton({ href, programName, label = "Apply Now" }: ApplyButtonProps) {
+export default function ApplyButton({
+  href,
+  programName,
+  label = "Apply Now",
+}: ApplyButtonProps) {
   const router = useRouter();
   const { email, loading: authLoading, applicant_status, isLoggedIn } = useAuth();
   const [checking, setChecking] = useState(true);
@@ -28,7 +32,14 @@ export default function ApplyButton({ href, programName, label = "Apply Now" }: 
     }
 
     const normalizedStatus = String(applicant_status || "").trim().toLowerCase();
-    const blockedStatuses = ["submitted", "under review", "accepted", "approved", "pending", "in progress"];
+    const blockedStatuses = [
+      "submitted",
+      "under review",
+      "accepted",
+      "approved",
+      "pending",
+      "in progress",
+    ];
     setHasActiveApplication(blockedStatuses.includes(normalizedStatus));
 
     fetch("/services/supabase/alumni_profiles/retrieve", {
@@ -38,9 +49,10 @@ export default function ApplyButton({ href, programName, label = "Apply Now" }: 
     })
       .then((r) => r.json())
       .then((data) => {
-        const profiles = Array.isArray(data) ? data : (data.data || []);
+        const profiles = Array.isArray(data) ? data : data.data || [];
         const hasActive = profiles.some(
-          (p: { verification_status?: string }) => String(p.verification_status ?? "").toLowerCase() !== "rejected",
+          (p: { verification_status?: string }) =>
+            String(p.verification_status ?? "").toLowerCase() !== "rejected",
         );
         setIsAlumni(hasActive);
       })
@@ -49,29 +61,41 @@ export default function ApplyButton({ href, programName, label = "Apply Now" }: 
   }, [authLoading, email, applicant_status]);
 
   const isDisabled = checking || hasActiveApplication || isAlumni;
+  const blockedNote = hasActiveApplication
+    ? `You already applied for ${programName}. You can apply again only after your application is rejected.`
+    : isAlumni
+      ? "You are already an alumni member."
+      : "";
 
   return (
-    <button
-      type="button"
-      className="inline-block px-8 py-4 rounded-lg font-bold text-lg transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105 transform bg-white text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 disabled:hover:scale-100 disabled:hover:bg-gray-300"
-      disabled={isDisabled}
-      title={
-        hasActiveApplication
-          ? `You already applied for ${programName}. You can apply again only after your application is rejected.`
-          : isAlumni
-            ? "You are already an alumni member."
-            : undefined
-      }
-      onClick={() => {
-    if (!email || !isLoggedIn) {
-          router.push(`/auth/signin?next=${encodeURIComponent(href)}`);
-          return;
-        }
+    <div className="inline-flex flex-col items-center gap-2">
+      <button
+        type="button"
+        className="inline-flex min-h-12 items-center justify-center rounded-xl bg-white px-8 py-3.5 text-lg font-bold text-blue-700 shadow-lg transition-all duration-200 hover:bg-blue-50 hover:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:hover:bg-slate-300"
+        disabled={isDisabled}
+        aria-describedby={blockedNote ? "apply-status-note" : undefined}
+        onClick={() => {
+          if (!email || !isLoggedIn) {
+            router.push(`/auth/signin?next=${encodeURIComponent(href)}`);
+            return;
+          }
 
-        router.push(href);
-      }}
-    >
-      {checking ? "Checking..." : hasActiveApplication ? "Applied" : isAlumni ? "Alumni" : label}
-    </button>
+          router.push(href);
+        }}
+      >
+        {checking
+          ? "Checking..."
+          : hasActiveApplication
+            ? "Applied"
+            : isAlumni
+              ? "Alumni"
+              : label}
+      </button>
+      {blockedNote ? (
+        <p id="apply-status-note" className="max-w-md text-xs text-blue-100">
+          {blockedNote}
+        </p>
+      ) : null}
+    </div>
   );
 }

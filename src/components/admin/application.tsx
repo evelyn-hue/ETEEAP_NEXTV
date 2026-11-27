@@ -13,9 +13,12 @@ import {
 } from "lucide-react";
 import apiLinks from "@/config/api_link.json";
 import Reveal from "@/components/shared/Reveal";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Fetch_to } from "@/utilities";
 import Skeleton from "@/components/shared/Skeleton";
+import Modal from "@/components/shared/Modal";
+import ToastBanner, { type ToastState } from "@/components/shared/Toast";
+import Combobox from "@/components/shared/Combobox";
 import { ALL_DOCUMENTS } from "@/lib/documents";
 
 type DocumentStatus = "Pending" | "Verified" | "Rejected";
@@ -90,11 +93,6 @@ type FormRow = {
   nbiClearance?: string | null;
   businessRegistration?: string | null;
   certificates?: string | null;
-};
-
-type Toast = {
-  message: string;
-  type: "success" | "error" | "info";
 };
 
 const baseDocuments: DocumentDefinition[] = ALL_DOCUMENTS.map((doc, idx) => ({
@@ -214,18 +212,18 @@ function ApplicationActions({
       <button
         type="button"
         onClick={onView}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 sm:w-auto"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors sm:w-auto"
       >
-        <ExternalLink size={16} />
+        <ExternalLink size={16} aria-hidden="true" />
         Review
       </button>
       {isDeleted ? (
         <button
           type="button"
           onClick={onRestore}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 sm:w-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 transition-colors sm:w-auto"
         >
-          <RotateCcw size={16} />
+          <RotateCcw size={16} aria-hidden="true" />
           Restore
         </button>
       ) : (
@@ -235,27 +233,27 @@ function ApplicationActions({
             onClick={onAccept}
             disabled={!canApprove}
             title={isOnHold && hasRejectedDocs ? "Applicant must fix remarked files before approval" : undefined}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Check size={16} />
+            <Check size={16} aria-hidden="true" />
             Approve
           </button>
           <button
             type="button"
             onClick={onOnHold}
             disabled={!canOnHold}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Clock size={16} />
+            <Clock size={16} aria-hidden="true" />
             On Hold
           </button>
           <button
             type="button"
             onClick={onDelete}
             disabled={!canDelete}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Trash2 size={16} />
+            <Trash2 size={16} aria-hidden="true" />
             Delete
           </button>
         </>
@@ -286,14 +284,14 @@ function DocumentCard({
         <div>
           <p className="text-sm font-semibold text-slate-900">{document.label}</p>
           {document.note ? (
-            <p className="mt-1 text-xs text-slate-500">{document.note}</p>
+            <p className="mt-1 text-xs text-slate-600">{document.note}</p>
           ) : null}
           {document.required ? (
-            <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-400">
+            <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-600 font-semibold">
               Required
             </p>
           ) : (
-            <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-400">
+            <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-600">
               Optional
             </p>
           )}
@@ -314,16 +312,16 @@ function DocumentCard({
                   href={cleanUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline hover:text-blue-900"
+                  className="inline-flex min-h-9 items-center gap-2 text-sm font-medium text-blue-700 underline hover:text-blue-900"
                 >
-                  <ExternalLink size={14} />
+                  <ExternalLink size={14} aria-hidden="true" />
                   {isMulti ? `View file ${i + 1}` : "View uploaded file"}
                 </a>
               );
             })}
           </div>
         ) : (
-          <p className="text-xs text-slate-500">No uploaded file for this document yet.</p>
+          <p className="text-xs text-slate-600">No uploaded file for this document yet.</p>
         )}
       </div>
 
@@ -332,24 +330,24 @@ function DocumentCard({
           type="button"
           onClick={() => onStatusChange("Verified", document.remark)}
           disabled={disabled}
-          className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Check size={16} />
+          <Check size={16} aria-hidden="true" />
           Approve
         </button>
         <button
           type="button"
           onClick={() => onStatusChange("Rejected", document.remark)}
           disabled={disabled}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Clock size={16} />
+          <Clock size={16} aria-hidden="true" />
           On Hold
         </button>
       </div>
 
       <label className="mt-4 block">
-        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-600">
           Remark
         </span>
         <textarea
@@ -364,7 +362,7 @@ function DocumentCard({
           type="button"
           onClick={() => onRemarkSave(document.remark)}
           disabled={disabled || isSaving}
-          className="mt-2 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:bg-blue-400 disabled:cursor-not-allowed"
+          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed"
         >
           {isSaving ? (
             <>
@@ -381,7 +379,6 @@ function DocumentCard({
 }
 
 export default function Application() {
-  const reduced = useReducedMotion();
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [query, setQuery] = useState("");
   const [programFilter, setProgramFilter] = useState("All Programs");
@@ -394,7 +391,7 @@ export default function Application() {
     useState<ApplicationRecord | null>(null);
   const [savingRemark, setSavingRemark] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [graduateEmails, setGraduateEmails] = useState<Set<string>>(new Set());
   const [graduationYear, setGraduationYear] = useState("");
   const [markingGraduate, setMarkingGraduate] = useState(false);
@@ -562,29 +559,49 @@ export default function Application() {
     id: number,
     status: FormStatus
   ) => {
+    const prevApps = applications;
+    const prevSelected = selectedApplication;
+
+    // Optimistic update with snapshot rollback
+    setApplications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status } : item))
+    );
+    setSelectedApplication((prev) =>
+      prev && prev.id === id ? { ...prev, status } : prev
+    );
+
     const patchStatus = async () => {
-      const response = await fetch(apiLinks.retrieve_data, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          id,
-          form_status: status,
-          reviewedBy: adminEmail,
-        }),
-      });
+      try {
+        const response = await fetch(apiLinks.retrieve_data, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id,
+            form_status: status,
+            reviewedBy: adminEmail,
+          }),
+        });
 
-      const payload = (await response.json().catch(() => null)) as
-        | { success?: boolean; message?: FormRow; error?: string }
-        | null;
+        const payload = (await response.json().catch(() => null)) as
+          | { success?: boolean; message?: FormRow; error?: string }
+          | null;
 
-      if (!response.ok || !payload?.success || !payload.message) {
-        showToast(payload?.error || "Failed to update form status.", "error");
-        return;
+        if (!response.ok || !payload?.success || !payload.message) {
+          setApplications(prevApps);
+          setSelectedApplication(prevSelected);
+          showToast(payload?.error || "Failed to update form status.", "error");
+          return;
+        }
+
+        syncApplication(mapRowToApplication(payload.message));
+        showToast("Application status updated.", "success");
+      } catch {
+        setApplications(prevApps);
+        setSelectedApplication(prevSelected);
+        showToast("Failed to update form status.", "error");
       }
-
-      syncApplication(mapRowToApplication(payload.message));
     };
 
     void patchStatus();
@@ -596,31 +613,56 @@ export default function Application() {
     status: DocumentStatus,
     remark: string
   ) => {
+    const prevApps = applications;
+    const prevSelected = selectedApplication;
+
+    const patchDocLocal = (docs: DocumentItem[]) =>
+      docs.map((doc) => (doc.id === documentId ? { ...doc, status, remark } : doc));
+
+    setApplications((prev) =>
+      prev.map((item) =>
+        item.id === applicationId ? { ...item, documents: patchDocLocal(item.documents) } : item
+      )
+    );
+    setSelectedApplication((prev) =>
+      prev && prev.id === applicationId
+        ? { ...prev, documents: patchDocLocal(prev.documents) }
+        : prev
+    );
+
     const patchDocument = async () => {
-      const response = await fetch(apiLinks.retrieve_data, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          id: applicationId,
-          documentId,
-          documentStatus: status,
-          remark,
-          reviewedBy: adminEmail,
-        }),
-      });
+      try {
+        const response = await fetch(apiLinks.retrieve_data, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id: applicationId,
+            documentId,
+            documentStatus: status,
+            remark,
+            reviewedBy: adminEmail,
+          }),
+        });
 
-      const payload = (await response.json().catch(() => null)) as
-        | { success?: boolean; message?: FormRow; error?: string }
-        | null;
+        const payload = (await response.json().catch(() => null)) as
+          | { success?: boolean; message?: FormRow; error?: string }
+          | null;
 
-      if (!response.ok || !payload?.success || !payload.message) {
-        showToast(payload?.error || "Failed to update document status.", "error");
-        return;
+        if (!response.ok || !payload?.success || !payload.message) {
+          setApplications(prevApps);
+          setSelectedApplication(prevSelected);
+          showToast(payload?.error || "Failed to update document status.", "error");
+          return;
+        }
+
+        syncApplication(mapRowToApplication(payload.message));
+      } catch {
+        setApplications(prevApps);
+        setSelectedApplication(prevSelected);
+        showToast("Failed to update document status.", "error");
       }
-
-      syncApplication(mapRowToApplication(payload.message));
     };
 
     void patchDocument();
@@ -803,61 +845,70 @@ export default function Application() {
         {/* Page Header */}
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Applications</p>
-          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display">Review Applications</h1>
-          <p className="mt-1 text-sm text-slate-500">Open a record to verify, reject, and remark each uploaded document.</p>
+          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Review Applications</h1>
+          <p className="mt-1 text-sm text-slate-600">Open a record to verify, reject, and remark each uploaded document.</p>
         </div>
 
         {/* Search & Filters */}
         <Reveal>
-        <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/30 sm:p-5">
+        <search aria-label="Filter applications" className="block rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/30 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 flex-1">
-              <Search className="text-slate-400" size={18} />
+            <div className="flex items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 min-h-11 flex-1 ring-1 ring-transparent focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition-all">
+              <Search className="text-slate-500 shrink-0" size={18} aria-hidden="true" />
+              <label htmlFor="admin-review-search" className="sr-only">Search applicant</label>
               <input
-                type="text"
+                id="admin-review-search"
+                type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search applicant..."
-                className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
               />
             </div>
-            <select
-              value={programFilter}
-              onChange={(e) => setProgramFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/30"
-            >
-              {programOptions.map((program) => (
-                <option key={program} value={program}>
-                  {program}
-                </option>
-              ))}
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/30"
-            >
-              <option value="All Status">All Status</option>
-              <option value="Under Review">Under Review</option>
-              <option value="Approve">Approve</option>
-              <option value="Reject">Reject</option>
-              <option value="Delete">Delete</option>
-            </select>
+            <div className="lg:w-64">
+              <Combobox
+                label="Filter by program"
+                options={programOptions.filter((p) => p !== "All Programs")}
+                value={programFilter === "All Programs" ? "" : programFilter}
+                onChange={(next) => setProgramFilter(next || "All Programs")}
+                placeholder="All Programs"
+                emptyOptionLabel="All Programs"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-review-status" className="sr-only">Filter by status</label>
+              <select
+                id="admin-review-status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/30"
+              >
+                <option value="All Status">All Status</option>
+                <option value="Under Review">Under Review</option>
+                <option value="Approve">Approve</option>
+                <option value="Reject">Reject</option>
+                <option value="Delete">Delete</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="admin-review-date" className="sr-only">Filter by date</label>
               <input
+                id="admin-review-date"
                 type="date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none sm:w-auto"
+                className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums outline-none sm:w-auto"
               />
-              <button
-                type="button"
-                onClick={downloadPdf}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 sm:w-auto"
-              >
-                Download PDF
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={downloadPdf}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors sm:w-auto"
+            >
+              Download PDF
+            </button>
           </div>
+        </search>
         </Reveal>
 
         <Reveal>
@@ -909,16 +960,16 @@ export default function Application() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-500">
+                    <p className="text-xs uppercase tracking-wide text-slate-600">
                       Date
                     </p>
-                    <p className="mt-1">{item.date}</p>
+                    <p className="mt-1 tabular-nums">{item.date}</p>
                   </div>
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-500">
+                    <p className="text-xs uppercase tracking-wide text-slate-600">
                       Documents
                     </p>
-                    <p className="mt-1 text-sm text-slate-700">
+                    <p className="mt-1 text-sm text-slate-700 tabular-nums">
                       {item.documents.filter(d => d.fileUrl).length} out of {item.documents.length} submitted
                     </p>
                   </div>
@@ -960,35 +1011,42 @@ export default function Application() {
           {!loading && error ? (
             <div className="p-4 text-sm font-medium text-red-700">{error}</div>
           ) : null}
-          <div className="overflow-x-auto">
+          <div
+            className="table-scroll-region max-h-[38rem] overflow-y-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Review applications table"
+          >
             <table className="w-full min-w-245 text-left">
-              <thead className="bg-blue-800 text-sm text-white">
+              <caption className="sr-only">Submitted applications for review</caption>
+              <thead className="sticky top-0 z-10 bg-blue-800 text-sm text-white">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Applicant</th>
-                  <th className="px-6 py-4 font-semibold">Program</th>
-                  <th className="px-6 py-4 font-semibold">Date</th>
-                  <th className="px-6 py-4 font-semibold">Status</th>
-                  <th className="px-6 py-4 font-semibold">Documents</th>
-                  <th className="px-6 py-4 font-semibold">
+                  <th scope="col" className="px-6 py-4 font-semibold">Applicant</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">Program</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">Date</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">Status</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">Documents</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredApplications.map((item) => (
-                  <tr key={item.id} className="border-t border-slate-100">
+                  <tr key={item.id} className="border-t border-slate-100 hover:bg-blue-50/40 transition-colors">
                     <td className="px-6 py-5">
                       <div>
                         <p className="font-semibold text-slate-900">{item.applicant}</p>
-                        <p className="text-sm text-slate-500">{item.email}</p>
+                        <p className="text-sm text-slate-600">{item.email}</p>
                       </div>
                     </td>
                     <td className="px-6 py-5 text-sm text-slate-700">{item.program}</td>
-                    <td className="px-6 py-5 text-sm text-slate-700">{item.date}</td>
+                    <td className="px-6 py-5 text-sm text-slate-700 tabular-nums whitespace-nowrap">{item.date}</td>
                     <td className="px-6 py-5">
                       <StatusPill status={item.status} />
                     </td>
                     <td className="px-6 py-5">
-                      <p className="text-sm text-slate-700">
+                      <p className="text-sm text-slate-700 tabular-nums">
                         {item.documents.filter((doc) => doc.fileUrl).length} out of {item.documents.length} submitted
                       </p>
                     </td>
@@ -1012,171 +1070,161 @@ export default function Application() {
         </section>
         </Reveal>
 
-        <AnimatePresence>
-          {selectedApplication ? (
-            <motion.div
-              initial={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              animate={reduced ? undefined : { opacity: 1, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              transition={reduced ? undefined : { duration: 0.2 }}
-              className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-0 py-0"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                  setSelectedApplication(null);
-                }
-              }}
-            >
-            <div className="w-full h-full rounded-none bg-white shadow-2xl overflow-auto">
-              <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4 sticky top-0 bg-white z-10">
+        <Modal
+          open={Boolean(selectedApplication)}
+          onClose={() => setSelectedApplication(null)}
+          variant="sheet"
+          size="xl"
+          labelledBy="admin-app-review-title"
+          className="h-dvh sm:h-[92dvh] flex flex-col"
+        >
+          {selectedApplication && (
+            <div className="flex flex-col h-full bg-white">
+              <div className="shrink-0 flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-white">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Application Review</p>
+                  <h2 id="admin-app-review-title" className="text-xl font-bold text-slate-900">{selectedApplication.applicant}</h2>
+                </div>
                 <button
                   type="button"
                   onClick={() => setSelectedApplication(null)}
-                  className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  className="icon-hit-target rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   aria-label="Close application review"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] h-[calc(100vh-96px)] overflow-y-auto">
-                <aside className="space-y-6">
-                  <section className="rounded-2xl bg-slate-50 p-5">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
-                      Applicant Details
-                    </h3>
-                    <div className="mt-4 space-y-3 text-sm">
-                      <DetailRow label="Applicant" value={selectedApplication.applicant} />
-                      <DetailRow label="Email" value={selectedApplication.email} />
-                      <DetailRow label="Program" value={selectedApplication.program} />
-                      <DetailRow label="Date" value={selectedApplication.date} />
-                      <DetailRow label="Business Owner" value={selectedApplication.businessOwner} />
-                      <DetailRow label="Business Name" value={selectedApplication.businessName || "-"} />
-                      <DetailRow label="Civil Status" value={selectedApplication.civilStatus} />
-                    </div>
-                  </section>
-
-                  <section className="rounded-2xl bg-slate-50 p-5">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
-                      Graduation
-                    </h3>
-                    {isGraduate(selectedApplication.email) ? (
-                      <div className="mt-4 flex items-center gap-2 text-sm font-medium text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">
-                        <span className="text-emerald-600">&#10003;</span>
-                        Marked as Graduate
-                      </div>
-                    ) : selectedApplication.status !== "Approve" ? (
-                      <p className="mt-4 text-sm text-slate-500 bg-white rounded-xl px-4 py-3 ring-1 ring-slate-200/30">
-                        This application must be approved before the applicant can be marked as a graduate.
-                      </p>
-                    ) : (
-                      <div className="mt-4 flex flex-col gap-3">
-                        <input
-                          type="text"
-                          value={graduationYear}
-                          onChange={(e) => setGraduationYear(e.target.value)}
-                          placeholder="Academic year (e.g. 2024-2025)"
-                          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => requestMarkGraduate(selectedApplication)}
-                          disabled={markingGraduate}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-60"
-                        >
-                          {markingGraduate ? "Marking..." : "Mark as Graduate"}
-                        </button>
-                      </div>
-                    )}
-                  </section>
-
-                </aside>
-
-                <section className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-semibold text-slate-900">
-                        Documents
+              <div className="flex-1 overflow-y-auto">
+                <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+                  <aside className="space-y-6">
+                    <section className="rounded-2xl bg-slate-50 p-5">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+                        Applicant Details
                       </h3>
-                      <p className="text-sm text-slate-500">
-                        Verify, reject, and add remarks per document.
-                      </p>
-                    </div>
-                    <StatusPill status={selectedApplication.status} />
-                  </div>
+                      <div className="mt-4 space-y-3 text-sm">
+                        <DetailRow label="Applicant" value={selectedApplication.applicant} />
+                        <DetailRow label="Email" value={selectedApplication.email} />
+                        <DetailRow label="Program" value={selectedApplication.program} />
+                        <DetailRow label="Date" value={selectedApplication.date} />
+                        <DetailRow label="Business Owner" value={selectedApplication.businessOwner} />
+                        <DetailRow label="Business Name" value={selectedApplication.businessName || "-"} />
+                        <DetailRow label="Civil Status" value={selectedApplication.civilStatus} />
+                      </div>
+                    </section>
 
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {selectedApplication.documents.map((document) => (
-                      <DocumentCard
-                        key={document.id}
-                        document={document}
-                        onStatusChange={(status) =>
-                          requestDocumentStatusChange(
-                            selectedApplication.id,
-                            selectedApplication.applicant,
-                            document,
-                            status,
-                          )
-                        }
-                        onRemarkChange={(remark) =>
-                          updateDocumentRemark(
-                            selectedApplication.id,
-                            document.id,
-                            remark
-                          )
-                        }
-                        onRemarkSave={(remark) =>
-                          openConfirmation({
-                            title: "Send Remark",
-                            message: `Are you sure you want to send this remark for the document "${document.label}"?`,
-                            confirmLabel: "Send",
-                            cancelLabel: "Cancel",
-                            execute: () =>
-                              saveDocumentRemark(
-                                selectedApplication.id,
-                                document.id,
-                                remark,
-                              ),
-                          })
-                        }
-                        isSaving={savingRemark === `${selectedApplication.id}-${document.id}`}
-                        disabled={
-                          selectedApplication.status === "Approve" ||
-                          selectedApplication.status === "Reject" ||
-                          document.status === "Verified"
-                        }
-                      />
-                    ))}
-                  </div>
-                </section>
+                    <section className="rounded-2xl bg-slate-50 p-5">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+                        Graduation
+                      </h3>
+                      {isGraduate(selectedApplication.email) ? (
+                        <div className="mt-4 flex items-center gap-2 text-sm font-medium text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">
+                          <span className="text-emerald-600" aria-hidden="true">&#10003;</span>
+                          Marked as Graduate
+                        </div>
+                      ) : selectedApplication.status !== "Approve" ? (
+                        <p className="mt-4 text-sm text-slate-600 bg-white rounded-xl px-4 py-3 ring-1 ring-slate-200/40 max-w-prose">
+                          This application must be approved before the applicant can be marked as a graduate.
+                        </p>
+                      ) : (
+                        <div className="mt-4 flex flex-col gap-3">
+                          <label htmlFor="admin-grad-year" className="sr-only">Graduation academic year</label>
+                          <input
+                            id="admin-grad-year"
+                            type="text"
+                            value={graduationYear}
+                            onChange={(e) => setGraduationYear(e.target.value)}
+                            placeholder="Academic year (e.g. 2024-2025)"
+                            className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 tabular-nums outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => requestMarkGraduate(selectedApplication)}
+                            disabled={markingGraduate}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-60"
+                          >
+                            {markingGraduate ? "Marking..." : "Mark as Graduate"}
+                          </button>
+                        </div>
+                      )}
+                    </section>
+
+                  </aside>
+
+                  <section className="space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg font-semibold text-slate-900">
+                          Documents
+                        </h3>
+                        <p className="text-sm text-slate-600">
+                          Verify, reject, and add remarks per document.
+                        </p>
+                      </div>
+                      <StatusPill status={selectedApplication.status} />
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {selectedApplication.documents.map((document) => (
+                        <DocumentCard
+                          key={document.id}
+                          document={document}
+                          onStatusChange={(status) =>
+                            requestDocumentStatusChange(
+                              selectedApplication.id,
+                              selectedApplication.applicant,
+                              document,
+                              status,
+                            )
+                          }
+                          onRemarkChange={(remark) =>
+                            updateDocumentRemark(
+                              selectedApplication.id,
+                              document.id,
+                              remark
+                            )
+                          }
+                          onRemarkSave={(remark) =>
+                            openConfirmation({
+                              title: "Send Remark",
+                              message: `Are you sure you want to send this remark for the document "${document.label}"?`,
+                              confirmLabel: "Send",
+                              cancelLabel: "Cancel",
+                              execute: () =>
+                                saveDocumentRemark(
+                                  selectedApplication.id,
+                                  document.id,
+                                  remark,
+                                ),
+                            })
+                          }
+                          isSaving={savingRemark === `${selectedApplication.id}-${document.id}`}
+                          disabled={
+                            selectedApplication.status === "Approve" ||
+                            selectedApplication.status === "Reject" ||
+                            document.status === "Verified"
+                          }
+                        />
+                      ))}
+                    </div>
+                  </section>
+                </div>
               </div>
             </div>
-          </motion.div>
-        ) : null}
-        </AnimatePresence>
+          )}
+        </Modal>
 
-        <AnimatePresence>
-          {pendingAction ? (
-            <motion.div
-              initial={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              animate={reduced ? undefined : { opacity: 1, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              transition={reduced ? undefined : { duration: 0.2 }}
-              className="fixed inset-0 z-70 flex items-center justify-center bg-black/50 px-4"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                  closeConfirmation();
-                }
-              }}
-            >
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-              <h3 className="text-lg font-semibold text-slate-900">{pendingAction.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{pendingAction.message}</p>
+        <Modal open={Boolean(pendingAction)} onClose={closeConfirmation} size="sm" labelledBy="admin-app-confirm-title">
+          {pendingAction && (
+            <div className="p-6">
+              <h3 id="admin-app-confirm-title" className="text-lg font-semibold text-slate-900">{pendingAction.title}</h3>
+              <p className="mt-2 text-sm text-slate-600 max-w-prose">{pendingAction.message}</p>
 
               <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeConfirmation}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   {pendingAction.cancelLabel}
                 </button>
@@ -1186,27 +1234,16 @@ export default function Application() {
                     pendingAction.execute();
                     closeConfirmation();
                   }}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600"
+                  className="min-h-11 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                 >
                   {pendingAction.confirmLabel}
                 </button>
               </div>
             </div>
-          </motion.div>
-        ) : null}
-        </AnimatePresence>
+          )}
+        </Modal>
       </div>
-      {toast ? (
-        <div className="fixed bottom-6 right-6 z-50 w-full max-w-sm rounded-2xl border p-4 shadow-2xl ring-1 ring-slate-200/30 bg-white">
-          <div className={`flex items-start gap-3 ${toast.type === "success" ? "text-green-900" : toast.type === "error" ? "text-red-900" : "text-slate-900"}`}>
-            <div className={`mt-1 h-2.5 w-2.5 rounded-full ${toast.type === "success" ? "bg-green-500" : toast.type === "error" ? "bg-red-500" : "bg-slate-400"}`} />
-            <div>
-              <p className="font-semibold">{toast.type === "success" ? "Success" : toast.type === "error" ? "Error" : "Info"}</p>
-              <p className="mt-1 text-sm leading-6">{toast.message}</p>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ToastBanner toast={toast} position="bottom-right" onDismiss={() => setToast(null)} />
     </main>
   );
 }

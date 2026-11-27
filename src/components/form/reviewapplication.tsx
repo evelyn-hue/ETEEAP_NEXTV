@@ -5,10 +5,11 @@ import Fetch_to from "@/utilities/Fetch_to";
 import Fetch_toFile from "@/utilities/Fetch_toFile";
 import { getObjectWithFallback, setObjectWithFallback, removeObject } from "@/utilities/idb";
 import api_link from "@/config/api_link.json";
-import { CheckCircle, FileText, AlertCircle, Loader2, X } from "lucide-react";
+import { CheckCircle, FileText, AlertCircle, Loader2, X, Eye, Download } from "lucide-react";
 import SectionHeading from "@/components/shared/SectionHeading";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
 import Reveal from "@/components/shared/Reveal";
+import Modal from "@/components/shared/Modal";
 import {
   ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
@@ -73,6 +74,23 @@ function shortenLinkLabel(value: string) {
   return `${value.slice(0, 50)}..`;
 }
 
+function formatFileSize(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function isImageAttachment(nameOrUrl: string, mime?: string) {
+  if (mime?.startsWith("image/")) return true;
+  return /\.(jpe?g|png|gif|webp)(\?|$)/i.test(nameOrUrl) || nameOrUrl.startsWith("data:image/");
+}
+
+function isPdfAttachment(nameOrUrl: string, mime?: string) {
+  if (mime === "application/pdf") return true;
+  return /\.pdf(\?|$)/i.test(nameOrUrl) || nameOrUrl.startsWith("data:application/pdf");
+}
+
 async function getDraft() {
   if (typeof window === "undefined") return null;
 
@@ -108,11 +126,18 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [previewFile, setPreviewFile] = useState<{
+    name: string;
+    url: string;
+    isImage: boolean;
+    isPdf: boolean;
+  } | null>(null);
 
   const handleDeleteFile = async (fileKey: string, fileIndex: number) => {
     const currentDraft = draft ?? (await getDraft());
     if (!currentDraft) return;
 
+    const prevDraft = currentDraft;
     const updatedFiles = { ...currentDraft.files };
     if (updatedFiles[fileKey]) {
       updatedFiles[fileKey] = updatedFiles[fileKey].filter((_, index) => index !== fileIndex);
@@ -126,15 +151,21 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
       files: updatedFiles,
     };
 
-    const allDrafts = (await getObjectWithFallback<DraftApplication[]>(DRAFTS_KEY).catch(() => null)) ?? [];
-    const idx = allDrafts.findIndex((d) => d.programName === updatedDraft.programName);
-    if (idx >= 0) {
-      allDrafts[idx] = updatedDraft;
-    } else {
-      allDrafts.push(updatedDraft);
-    }
-    await setObjectWithFallback(DRAFTS_KEY, allDrafts);
+    // Optimistic update for responsive deletion
     setDraft(updatedDraft);
+    try {
+      const allDrafts = (await getObjectWithFallback<DraftApplication[]>(DRAFTS_KEY).catch(() => null)) ?? [];
+      const idx = allDrafts.findIndex((d) => d.programName === updatedDraft.programName);
+      if (idx >= 0) {
+        allDrafts[idx] = updatedDraft;
+      } else {
+        allDrafts.push(updatedDraft);
+      }
+      await setObjectWithFallback(DRAFTS_KEY, allDrafts);
+    } catch {
+      setDraft(prevDraft);
+      setSubmitError("Unable to remove file right now. Please try again.");
+    }
   };
   
   const currentStatus = (selectedApplication?.form_status || draft?.form_status || "").toLowerCase().trim();
@@ -323,7 +354,7 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
   const programName = selectedApplication?.program || draft?.programName || "ETEEAP Program";
 
   return (
-    <main className="min-h-screen mt-16">
+    <div className="min-h-screen mt-16">
       <div className="max-w-5xl mx-auto px-4 md:px-6 py-10 md:py-16">
         {/* Application Summary Section */}
         <Reveal>
@@ -337,8 +368,8 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
               </div>
               <div className="flex items-center justify-start md:justify-end">
                 <div className="flex items-center gap-3 bg-green-50 px-6 py-3 rounded-full border border-green-200">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
-                  <span className="text-green-700 font-semibold">Ready for Submission</span>
+                  <CheckCircle className="w-6 h-6 text-green-600" aria-hidden="true" />
+                  <span className="text-green-800 font-semibold">Ready for Submission</span>
                 </div>
               </div>
             </div>
@@ -353,19 +384,19 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
           <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-6 md:p-8">
             <div className="grid md:grid-cols-2 gap-6">
               <div className="border-b md:border-b-0 pb-6 md:pb-0">
-                <p className="text-slate-500 text-sm font-medium mb-2">Full Name</p>
+                <p className="text-slate-600 text-sm font-medium mb-2">Full Name</p>
                 <p className="text-slate-900 font-semibold">{applicantName}</p>
               </div>
               <div className="border-b md:border-b-0 pb-6 md:pb-0">
-                <p className="text-slate-500 text-sm font-medium mb-2">Email Address</p>
-                <p className="text-slate-900 font-semibold">{applicantEmail}</p>
+                <p className="text-slate-600 text-sm font-medium mb-2">Email Address</p>
+                <p className="text-slate-900 font-semibold break-all">{applicantEmail}</p>
               </div>
               <div className="border-b md:border-b-0 pb-6 md:pb-0">
-                <p className="text-slate-500 text-sm font-medium mb-2">Phone Number</p>
-                <p className="text-slate-900 font-semibold">{phone || "-"}</p>
+                <p className="text-slate-600 text-sm font-medium mb-2">Phone Number</p>
+                <p className="text-slate-900 font-semibold tabular-nums">{phone || "-"}</p>
               </div>
               <div className="border-b md:border-b-0 pb-6 md:pb-0">
-                <p className="text-slate-500 text-sm font-medium mb-2">Marital Status</p>
+                <p className="text-slate-600 text-sm font-medium mb-2">Marital Status</p>
                 <p className="text-slate-900 font-semibold">{status || "-"}</p>
               </div>
               <div className="border-b md:border-b-0 pb-6 md:pb-0">
@@ -401,49 +432,153 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
                 return (
                   <div key={key} className="border-b last:border-b-0 pb-6 last:pb-0">
                     <div className="flex items-center gap-3 mb-4">
-                      <p className="text-slate-500 text-sm font-medium">{label}</p>
+                      <p className="text-slate-600 text-sm font-medium">{label}</p>
                       {isMultiFile && files.length > 0 && (
-                        <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums">
                           {files.length} file{files.length !== 1 ? "s" : ""}
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       {files.length > 0 ? (
-                        files.map((file, index) => (
-                          <div
-                            key={`${key}-${file.name}-${index}`}
-                            className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 rounded-full px-4 py-2 text-sm font-medium group relative"
-                          >
-                            <a
-                              href={file.dataUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2 hover:text-blue-900 transition-colors"
+                        files.map((file, index) => {
+                          const isImg = isImageAttachment(file.dataUrl || file.name, file.type);
+                          const isPdf = isPdfAttachment(file.dataUrl || file.name, file.type);
+                          const sizeLabel = formatFileSize(file.size);
+
+                          return (
+                            <div
+                              key={`${key}-${file.name}-${index}`}
+                              className="group relative rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col"
                             >
-                              <FileText className="w-4 h-4" />
-                              <span className="truncate max-w-xs">{file.name}</span>
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteFile(key, index)}
-                              className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-blue-200 rounded-full p-0.5 flex items-center justify-center"
-                              title="Delete file"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewFile({
+                                    name: file.name,
+                                    url: file.dataUrl,
+                                    isImage: isImg,
+                                    isPdf,
+                                  })
+                                }
+                                className="relative h-32 w-full bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-blue-600"
+                                aria-label={`Preview ${file.name}`}
+                              >
+                                {isImg ? (
+                                  <img
+                                    src={file.dataUrl}
+                                    alt={file.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : isPdf ? (
+                                  <iframe
+                                    src={file.dataUrl}
+                                    title={file.name}
+                                    className="w-full h-full border-0 pointer-events-none bg-white"
+                                  />
+                                ) : (
+                                  <div className="flex flex-col items-center gap-1.5 text-slate-500">
+                                    <FileText className="w-8 h-8" aria-hidden="true" />
+                                    <span className="text-xs font-medium uppercase">Attachment</span>
+                                  </div>
+                                )}
+                                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/75 px-2 py-1 text-[11px] font-medium text-white">
+                                  <Eye className="w-3 h-3" aria-hidden="true" />
+                                  Preview
+                                </span>
+                              </button>
+
+                              <div className="p-3 flex items-center justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-semibold text-slate-900 truncate" title={file.name}>
+                                    {file.name}
+                                  </p>
+                                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                                    <span className="uppercase font-medium text-blue-700">
+                                      {isPdf ? "PDF" : isImg ? "IMG" : "FILE"}
+                                    </span>
+                                    {sizeLabel && <span>{sizeLabel}</span>}
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteFile(key, index)}
+                                  className="icon-hit-target shrink-0 rounded-full p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                  aria-label={`Delete ${file.name}`}
+                                  title="Delete file"
+                                >
+                                  <X className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })
                       ) : submittedValue ? (
-                        <a
-                          href={String(submittedValue)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 rounded-full px-4 py-2 text-sm font-medium hover:bg-blue-100 transition-colors"
-                        >
-                          <FileText className="w-4 h-4" />
-                          <span className="truncate max-w-xs">{shortenLinkLabel(String(submittedValue))}</span>
-                        </a>
+                        String(submittedValue)
+                          .split(",")
+                          .map((rawUrl) => rawUrl.trim())
+                          .filter(Boolean)
+                          .map((singleUrl, idx) => {
+                            const isImg = isImageAttachment(singleUrl);
+                            const isPdf = isPdfAttachment(singleUrl);
+                            const displayName = shortenLinkLabel(singleUrl);
+
+                            return (
+                              <div
+                                key={`${key}-submitted-${idx}`}
+                                className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs flex flex-col"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewFile({
+                                      name: label,
+                                      url: singleUrl,
+                                      isImage: isImg,
+                                      isPdf,
+                                    })
+                                  }
+                                  className="relative h-32 w-full bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden text-left"
+                                >
+                                  {isImg ? (
+                                    <img
+                                      src={singleUrl}
+                                      alt={label}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : isPdf ? (
+                                    <iframe
+                                      src={singleUrl}
+                                      title={label}
+                                      className="w-full h-full border-0 pointer-events-none bg-white"
+                                    />
+                                  ) : (
+                                    <FileText className="w-8 h-8 text-slate-500" aria-hidden="true" />
+                                  )}
+                                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/75 px-2 py-1 text-[11px] font-medium text-white">
+                                    <Eye className="w-3 h-3" aria-hidden="true" />
+                                    Preview
+                                  </span>
+                                </button>
+                                <div className="p-3 flex items-center justify-between gap-2">
+                                  <p className="text-xs font-medium text-slate-700 truncate" title={singleUrl}>
+                                    {displayName}
+                                  </p>
+                                  <a
+                                    href={singleUrl}
+                                    download
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="shrink-0 text-blue-700 hover:text-blue-900 p-1"
+                                    aria-label={`Download ${label}`}
+                                  >
+                                    <Download className="w-4 h-4" aria-hidden="true" />
+                                  </a>
+                                </div>
+                              </div>
+                            );
+                          })
                       ) : null}
                     </div>
                   </div>
@@ -471,28 +606,30 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
 
         {/* Progress Indicator */}
         {submitting ? (
-          <div className="mb-8 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-6 md:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <Loader2 className="w-5 h-5 text-blue-700 animate-spin" />
-              <span className="text-blue-700 font-semibold">{progressLabel || "Processing..."}</span>
+          <div className="mb-8 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-6 md:p-8" role="status">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-3">
+                <Loader2 className="w-5 h-5 text-blue-700 animate-spin" aria-hidden="true" />
+                <span className="text-blue-800 font-semibold">{progressLabel || "Processing..."}</span>
+              </div>
+              <span className="text-slate-700 text-sm font-semibold tabular-nums">{progress}%</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
-              <div
-                className="h-full bg-blue-700 transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <p className="text-slate-500 text-xs mt-3">{progress}% Complete</p>
+            <progress
+              value={progress}
+              max={100}
+              aria-label="Application submission progress"
+              className="w-full h-2.5 rounded-full overflow-hidden accent-blue-700 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-blue-700 [&::-moz-progress-bar]:bg-blue-700"
+            />
           </div>
         ) : null}
 
         {/* Error Message */}
         {submitError ? (
-          <div className="mb-8 bg-red-50 border border-red-200 rounded-xl p-6 md:p-8 flex gap-4">
-            <AlertCircle className="w-6 h-6 text-red-600 shrink-0 mt-1" />
+          <div role="alert" className="mb-8 bg-red-50 border border-red-200 rounded-xl p-6 md:p-8 flex gap-4">
+            <AlertCircle className="w-6 h-6 text-red-600 shrink-0 mt-1" aria-hidden="true" />
             <div>
               <p className="text-red-900 font-semibold mb-2">Submission Error</p>
-              <p className="text-red-800 text-sm">{submitError}</p>
+              <p className="text-red-800 text-sm max-w-prose">{submitError}</p>
               {validationErrors.length > 0 && (
                 <ul className="mt-3 list-disc list-inside text-red-800 text-sm">
                   {validationErrors.map((doc) => (
@@ -504,26 +641,31 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
           </div>
         ) : null}
 
-        {/* Success Message */}
-        {submitSuccess ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4 py-6">
-            <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-green-200 p-8 text-center">
-              <div className="mx-auto mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-                <CheckCircle className="w-8 h-8 text-green-600" />
-              </div>
-              <h3 className="text-2xl font-bold text-slate-900 mb-2">Submitted Successfully</h3>
+        {/* Success Modal */}
+        <Modal
+          open={Boolean(submitSuccess)}
+          onClose={() => setSubmitSuccess("")}
+          dismissible={false}
+          size="sm"
+          labelledBy="submit-success-title"
+        >
+          <div className="p-8 text-center">
+            <div className="mx-auto mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+              <CheckCircle className="w-8 h-8 text-green-600" aria-hidden="true" />
             </div>
+            <h3 id="submit-success-title" className="text-2xl font-bold text-slate-900 mb-2">Submitted Successfully</h3>
+            <p className="text-sm text-slate-600 max-w-prose">{submitSuccess}</p>
           </div>
-        ) : null}
+        </Modal>
 
         {/* Action Buttons */}
         <Reveal>
-        <div className="sticky bottom-0 md:sticky md:bottom-auto bg-white md:bg-transparent rounded-t-2xl md:rounded-none shadow-2xl md:shadow-none p-6 md:p-0 flex flex-col-reverse md:flex-row md:justify-end gap-3 md:gap-4">
+        <div className="sticky bottom-0 md:sticky md:bottom-auto bg-white md:bg-transparent rounded-t-2xl md:rounded-none shadow-2xl md:shadow-none p-6 safe-bottom md:p-0 flex flex-col-reverse md:flex-row md:justify-end gap-3 md:gap-4">
           <button
             type="button"
             onClick={() => router.back()}
             disabled={submitting}
-            className="px-6 py-3 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 px-6 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Back
           </button>
@@ -543,7 +685,7 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
               router.push("/form/draft");
             }}
             disabled={submitting}
-            className="px-6 py-3 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 px-6 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Save as Draft
           </button>
@@ -552,45 +694,97 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
             type="button"
             onClick={() => setShowSubmitConfirm(true)}
             disabled={submitting}
-            style={{ display: isUnderReview || submitting ? "none" : "block" }}
-            className="px-6 py-3 rounded-lg bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            style={{ display: isUnderReview || submitting ? "none" : "flex" }}
+            className="min-h-11 px-6 py-3 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed items-center justify-center gap-2"
           >
             <span>{submitting ? "Submitting Application..." : "Submit"}</span>
           </button>
         </div>
         </Reveal>
 
-        {showSubmitConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-              <h3 className="text-lg font-semibold text-slate-900">Submit Application?</h3>
-              <p className="mt-3 text-sm text-slate-600">
-                Are you sure you want to submit your application? Once submitted, you can only edit it if an admin returns it for revision. Verification may take 3–7 business days.
-              </p>
-              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowSubmitConfirm(false)}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSubmitConfirm(false);
-                    void handleSubmit("Under Review");
-                  }}
-                  className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
-                >
-                  Submit
-                </button>
-              </div>
+        <Modal open={showSubmitConfirm} onClose={() => setShowSubmitConfirm(false)} size="sm" labelledBy="submit-confirm-title">
+          <div className="p-6">
+            <h3 id="submit-confirm-title" className="text-lg font-semibold text-slate-900">Submit Application?</h3>
+            <p className="mt-3 text-sm text-slate-600 max-w-prose">
+              Are you sure you want to submit your application? Once submitted, you can only edit it if an admin returns it for revision. Verification may take 3–7 business days.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setShowSubmitConfirm(false)}
+                className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSubmitConfirm(false);
+                  void handleSubmit("Under Review");
+                }}
+                className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              >
+                Submit
+              </button>
             </div>
           </div>
-        )}
+        </Modal>
+
+        <Modal
+          open={Boolean(previewFile)}
+          onClose={() => setPreviewFile(null)}
+          size="lg"
+          labelledBy="file-preview-title"
+        >
+          {previewFile && (
+            <div className="p-6">
+              <div className="flex items-center justify-between gap-4 mb-4">
+                <h3 id="file-preview-title" className="text-lg font-semibold text-slate-900 truncate">
+                  {previewFile.name}
+                </h3>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={previewFile.url}
+                    download={previewFile.name}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                    Download
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFile(null)}
+                    className="min-h-10 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
+                {previewFile.isImage ? (
+                  <img
+                    src={previewFile.url}
+                    alt={previewFile.name}
+                    className="max-h-[70vh] w-auto object-contain"
+                  />
+                ) : previewFile.isPdf ? (
+                  <iframe
+                    src={previewFile.url}
+                    title={previewFile.name}
+                    className="w-full h-[70vh] border-0 bg-white"
+                  />
+                ) : (
+                  <div className="p-10 text-center text-slate-600">
+                    <FileText className="w-10 h-10 mx-auto mb-2 text-slate-400" aria-hidden="true" />
+                    <p className="text-sm">Preview is not available for this file type. Use Download above.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </Modal>
         
       </div>
-    </main>
+    </div>
   );
 }

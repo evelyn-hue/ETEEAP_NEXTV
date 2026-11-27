@@ -1,17 +1,38 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --primary: #1e3a5f;
-  --primary-light: #2d4f7a;
-  --accent: #d97706;
-  --surface-warm: #f8f6f3;
-  --surface-muted: #f0ede8;
-  --muted: #64748b;
-  --success: #16a34a;
-  --error: #dc2626;
-  --bg-interior: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(30, 58, 95, 0.04) 0%, transparent 60%);
+  color-scheme: light;
+
+  /* OKLCH Perceptually Uniform Color System */
+  --background: oklch(100% 0 0);
+  --foreground: oklch(20.77% 0.0398 265.8);
+  --primary: oklch(34.62% 0.0736 256.0);
+  --primary-light: oklch(42.30% 0.0824 255.1);
+  --accent: oklch(66.58% 0.1574 58.3);
+  --surface-warm: oklch(97.38% 0.0045 78.3);
+  --surface-muted: oklch(94.70% 0.0074 80.7);
+  --muted: oklch(51.50% 0.042 257.4);
+  --success: oklch(62.71% 0.1699 149.2);
+  --error: oklch(57.71% 0.2152 27.3);
+  --brand-blue: oklch(54.61% 0.2152 262.9);
+  --focus-ring: oklch(54.61% 0.2152 262.9);
+  --border-subtle: oklch(86.9% 0.015 256);
+
+  --bg-interior: radial-gradient(
+    ellipse 80% 50% at 50% -10%,
+    oklch(34.62% 0.0736 256.0 / 0.045) 0%,
+    transparent 60%
+  );
+
+  /* Adaptive Input Touch Targets (WCAG 2.5.8 / 2.5.5) */
+  --target-size: 24px;
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 @theme inline {
@@ -30,29 +51,269 @@
   --font-display: var(--font-playfair-display);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    font-kerning: normal;
+    font-synthesis-weight: none;
+    overflow-x: clip;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+    line-height: 1.5;
+    text-align: start;
+    overflow-wrap: anywhere;
+    overflow-x: clip;
+    accent-color: var(--primary);
+  }
+
+  ::selection {
+    background: oklch(54.61% 0.2152 262.9 / 0.18);
+    color: var(--primary);
+  }
+
+  /* Targeted typographic wrapping: balanced short headings/column headers, pretty prose */
+  h1, h2, h3, h4, th {
+    text-wrap: balance;
+  }
+
+  main p,
+  article p,
+  dialog p {
+    text-wrap: pretty;
+  }
+
+  /* Keyboard focus rings */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Accessible touch target baseline without forcing visual bloat */
+  :where(
+    button:not([data-compact]),
+    select,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    [role="button"]:not([data-compact]),
+    [role="combobox"]
+  ) {
+    min-block-size: var(--target-size);
+  }
+
+  :where(nav a, label:has(input[type="checkbox"], input[type="radio"])) {
+    min-block-size: var(--target-size);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Media safety */
+  img, video {
+    max-inline-size: 100%;
+  }
+
+  /* Tactile interaction feedback honoring reduced-motion */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, [role="button"]):not(:disabled):active {
+      scale: 0.98;
+      transition: scale 120ms var(--ease-snappy);
+    }
+  }
+
+  /* Scroll-containment & top-layer transitions for native <dialog> modals */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
 }
 
+/* Native <dialog> animations (Chrome/Edge native allow-discrete + Firefox/Safari data-closing fallback) */
+dialog[data-modal] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-modal][data-variant="dialog"] {
+    transform: translateY(8px) scale(0.96);
+  }
+
+  dialog[data-modal][data-variant="sheet"] {
+    transform: translateY(16px);
+  }
+
+  dialog[data-modal][data-variant="drawer-left"] {
+    transform: translateX(-100%);
+  }
+
+  dialog[data-modal] {
+    transition-timing-function: linear(0, 0.45 15%, 1.05 38%, 0.98 62%, 1);
+  }
+}
+
+dialog[data-modal][open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-modal][open]:where(:not([data-closing])) {
+    transform: translateY(0) translateX(0) scale(1);
+  }
+
+  @starting-style {
+    dialog[data-modal][data-variant="dialog"][open]:where(:not([data-closing])) {
+      transform: translateY(8px) scale(0.96);
+    }
+
+    dialog[data-modal][data-variant="sheet"][open]:where(:not([data-closing])) {
+      transform: translateY(16px);
+    }
+
+    dialog[data-modal][data-variant="drawer-left"][open]:where(:not([data-closing])) {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+dialog[data-modal]::backdrop {
+  background-color: oklch(15% 0.02 256 / 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[data-modal][open]:where(:not([data-closing]))::backdrop {
+  background-color: oklch(15% 0.02 256 / 0.52);
+  backdrop-filter: blur(3px);
+
+  @starting-style {
+    background-color: oklch(15% 0.02 256 / 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-modal],
+  dialog[data-modal]::backdrop {
+    transition-duration: 100ms;
+  }
+}
+
+/* Native <details> intrinsic height accordion support */
+@supports (interpolate-size: allow-keywords) {
+  details.accordion-native::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+
+  details.accordion-native:not([open])::details-content {
+    block-size: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    details.accordion-native::details-content {
+      transition-property: block-size, content-visibility, display;
+      transition-duration: 280ms;
+      transition-timing-function: var(--ease-snappy);
+      transition-behavior: allow-discrete;
+    }
+  }
+}
+
+/* Utilities & Shared Tokens */
 .text-eyebrow {
   font-size: 0.75rem;
   letter-spacing: 0.2em;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--brand-blue);
   text-transform: uppercase;
 }
 
 .bg-section-warm {
-  background-color: #f8f6f3;
+  background-color: var(--surface-warm);
 }
 
 .bg-section-navy {
-  background-color: #1e3a5f;
+  background-color: var(--primary);
   color: #ffffff;
 }
 
 .section-eyebrow + * {
   margin-top: 0.5rem;
+}
+
+/* Optical text trim on compact pills/badges/labels */
+@supports (text-box: trim-both cap alphabetic) {
+  .text-trim {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* Extended invisible touch target for compact icon controls */
+.icon-hit-target {
+  position: relative;
+}
+
+@media (pointer: coarse) {
+  .icon-hit-target::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+}
+
+/* Accessible table scroll region + sticky header base */
+.table-scroll-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.table-scroll-region thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+/* Safe-area padding helpers */
+.safe-top {
+  padding-block-start: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.safe-bottom {
+  padding-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Windows High Contrast / Forced Colors safeguard */
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  dialog[data-modal] {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  [aria-current="page"],
+  [aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
 }

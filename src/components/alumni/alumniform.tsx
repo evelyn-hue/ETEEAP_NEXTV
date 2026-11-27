@@ -2,13 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { FileText } from "lucide-react";
 import Fetch_to from "@/utilities/Fetch_to";
 import { useAuth } from "@/context/AuthContext";
 import Reveal from "@/components/shared/Reveal";
 import SectionHeading from "@/components/shared/SectionHeading";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
+import Modal from "@/components/shared/Modal";
+import Combobox from "@/components/shared/Combobox";
+import Skeleton from "@/components/shared/Skeleton";
 
 type WorkExperience = {
   companyName: string;
@@ -363,14 +366,37 @@ export default function JoinAlumniPage() {
     }
   };
 
+  const alumniPrograms = [
+    "Bachelor of Arts in English Language Studies",
+    "Bachelor of Science in Business Administration - Human Resource Management",
+    "Bachelor of Science in Business Administration - Marketing Management",
+    "Bachelor of Science in Hospitality Management",
+  ];
+
+  const certificateOptions = [
+    "Not on the list",
+    "TESDA NC II",
+    "TESDA NC III",
+    "Professional License (PRC)",
+    "Civil Service Eligibility",
+    "Training Certificate",
+  ];
+
+  const fieldCls =
+    "rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-500 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition min-h-11";
+
   const heroSection = (
     <section className="relative w-full h-72 flex items-center justify-center overflow-hidden bg-primary">
       <div className="absolute inset-0 bg-black/40" />
       <div className="relative z-10 text-center px-6">
-        <SectionEyebrow className="text-white/80">Community</SectionEyebrow>
-        <h1 className="text-4xl md:text-5xl font-bold text-white font-display">{isEditMode ? "Edit Alumni Profile" : "Alumni Registration"}</h1>
-        <p className="text-white/70 mt-4 max-w-xl mx-auto">
-          {isEditMode ? "Update your alumni profile for the LCCB ETEEAP community." : "Build your verified alumni profile for the LCCB ETEEAP community."}
+        <SectionEyebrow className="text-white/85">Community</SectionEyebrow>
+        <h1 className="text-4xl md:text-5xl font-bold text-white font-display tracking-[-0.025em]">
+          {isEditMode ? "Edit Alumni Profile" : "Alumni Registration"}
+        </h1>
+        <p className="text-white/85 mt-4 max-w-prose mx-auto">
+          {isEditMode
+            ? "Update your alumni profile for the LCCB ETEEAP community."
+            : "Build your verified alumni profile for the LCCB ETEEAP community."}
         </p>
       </div>
     </section>
@@ -378,56 +404,64 @@ export default function JoinAlumniPage() {
 
   if (existingProfile === "checking") {
     return (
-      <main>
+      <div>
         {heroSection}
         <div className="max-w-5xl mx-auto px-6 py-20">
-          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-12 text-center">
-            <p className="text-slate-500">Checking your alumni status...</p>
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8 md:p-12 space-y-6">
+            <Skeleton className="h-6 w-48" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+            <Skeleton className="h-28 w-full rounded-xl" />
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
-  if (existingProfile === "none") {
+  if (!authEmail) {
     return (
-      <main>
+      <div>
         {heroSection}
         <div className="max-w-5xl mx-auto px-6 py-20">
-          <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-12 text-center">
+          <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-12 text-center">
             <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <FileText className="w-8 h-8 text-blue-600" />
+              <FileText className="w-8 h-8 text-blue-600" aria-hidden="true" />
             </div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-3 font-display">Alumni Profile Unavailable</h2>
-            <p className="text-slate-500 mb-8">
-              Alumni profiles are created when you are marked as a graduate by the administration. Please wait for the admin to process your graduation.
+            <h2 className="text-2xl font-bold text-slate-900 mb-3 font-display">Sign In Required</h2>
+            <p className="text-slate-600 mb-8 max-w-prose mx-auto">
+              Please sign in to create or update your alumni profile for admin verification.
             </p>
             <button
-              onClick={() => router.push("/alumni")}
-              className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+              type="button"
+              onClick={() => router.push("/auth/signin?next=/alumni/alumniform")}
+              className="rounded-xl bg-blue-600 px-6 py-3 min-h-11 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
             >
-              Back to Alumni
+              Sign In
             </button>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main>
+    <div>
       {heroSection}
       <div className="max-w-5xl mx-auto px-6 py-20">
-        <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-8 md:p-12">
+        <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8 md:p-12">
 
         {successMessage && (
-          <div className="mb-6 p-4 bg-green-100 border border-green-400 text-green-800 rounded-lg">
+          <div role="status" className="mb-6 p-4 bg-green-100 border border-green-400 text-green-900 rounded-xl text-sm font-medium">
             {successMessage}
           </div>
         )}
 
         {errorMessage && (
-          <div className="mb-6 p-4 bg-red-100 border border-red-400 text-red-800 rounded-lg">
+          <div role="alert" className="mb-6 p-4 bg-red-100 border border-red-400 text-red-900 rounded-xl text-sm font-medium">
             {errorMessage}
           </div>
         )}
@@ -437,161 +471,192 @@ export default function JoinAlumniPage() {
           <Reveal>
           <div>
             <SectionEyebrow>Your Information</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Personal Information</h2>
+            <h2 className="text-lg font-bold mb-4 text-slate-900">Personal Information</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input
-                name="fullName"
-                placeholder="Full Name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-                required
-              />
-              <input
-                name="nickname"
-                placeholder="Nickname"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-                required
-              />
-              <input
-                name="graduationYear"
-                placeholder="Academic Year (ETEEAP 2024-2025)"
-                value={graduationYear}
-                onChange={(e) => setGraduationYear(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-                required
-              />
-              <input
-                type="date"
-                name="birthday"
-                value={birthday}
-                onChange={(e) => setBirthday(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-                required
-              />
-              <input
-                name="email"
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-                required
-              />
+              <div>
+                <label htmlFor="alumni-fullName" className="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
+                <input
+                  id="alumni-fullName"
+                  name="fullName"
+                  autoComplete="name"
+                  placeholder="Full Name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className={fieldCls}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-nickname" className="block text-xs font-semibold text-slate-700 mb-1.5">Nickname</label>
+                <input
+                  id="alumni-nickname"
+                  name="nickname"
+                  autoComplete="nickname"
+                  placeholder="Nickname"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  className={fieldCls}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-gradYear" className="block text-xs font-semibold text-slate-700 mb-1.5">Academic Year</label>
+                <input
+                  id="alumni-gradYear"
+                  name="graduationYear"
+                  placeholder="Academic Year (ETEEAP 2024-2025)"
+                  value={graduationYear}
+                  onChange={(e) => setGraduationYear(e.target.value)}
+                  className={`${fieldCls} tabular-nums`}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-birthday" className="block text-xs font-semibold text-slate-700 mb-1.5">Birthday</label>
+                <input
+                  id="alumni-birthday"
+                  type="date"
+                  name="birthday"
+                  autoComplete="bday"
+                  value={birthday}
+                  onChange={(e) => setBirthday(e.target.value)}
+                  className={`${fieldCls} tabular-nums`}
+                  required
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label htmlFor="alumni-email" className="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+                <input
+                  id="alumni-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={fieldCls}
+                  required
+                />
+              </div>
             </div>
           </div>
           </Reveal>
 
           {/* Educational Attainment */}
-          <Reveal delay={0.1}>
+          <Reveal delay={0.05}>
           <div>
             <SectionEyebrow>Education</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Educational Attainment</h2>
+            <label htmlFor="alumni-education" className="block text-lg font-bold mb-4 text-slate-900">Educational Attainment</label>
             <select
+              id="alumni-education"
               value={educationalAttainment}
               onChange={(e) => setEducationalAttainment(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
+              className={fieldCls}
               required
             >
               <option value="">Select Educational Attainment</option>
-                <option value="Associate">Associate Degree</option>
-              <option value="Bachelor&apos;s">Bachelor&apos;s Degree</option>
-              <option value="Master&apos;s">Master&apos;s Degree</option>
+              <option value="Associate">Associate Degree</option>
+              <option value="Bachelor's">Bachelor&apos;s Degree</option>
+              <option value="Master's">Master&apos;s Degree</option>
               <option value="Doctoral">Doctoral Degree</option>
             </select>
           </div>
           </Reveal>
 
           {/* Program Information */}
-          <Reveal delay={0.2}>
+          <Reveal delay={0.1}>
           <div>
             <SectionEyebrow>Program</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Program Information</h2>
-            <select
-              value={program}
-              onChange={(e) => setProgram(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
+            <h2 className="text-lg font-bold mb-4 text-slate-900">Program Information</h2>
+            <Combobox
+              label="Program Information"
+              name="program"
               required
-            >
-              <option value="">Select Program</option>
-              <option value="Bachelor of Arts in English Language Studies">
-                Bachelor of Arts in English Language Studies
-              </option>
-              <option value="Bachelor of Science in Business Administration - Human Resource Management">
-                Bachelor of Science in Business Administration - Human Resource Management
-              </option>
-              <option value="Bachelor of Science in Business Administration - Marketing Management">
-                Bachelor of Science in Business Administration - Marketing Management
-              </option>
-              <option value="Bachelor of Science in Hospitality Management">
-                Bachelor of Science in Hospitality Management
-              </option>
-            </select>
+              options={alumniPrograms}
+              value={program}
+              onChange={setProgram}
+              placeholder="Select Program"
+              emptyOptionLabel="Clear selection"
+            />
           </div>
           </Reveal>
 
           {/* Work Experience */}
-          <Reveal delay={0.3}>
+          <Reveal delay={0.15}>
           <div>
             <SectionEyebrow>Career</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Work Experience</h2>
+            <h2 className="text-lg font-bold mb-4 text-slate-900">Work Experience</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <input
-                name="companyName"
-                placeholder="Company Name"
-                value={currentWork.companyName}
-                onChange={(e) =>
-                  setCurrentWork({ ...currentWork, companyName: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-              />
-              <input
-                name="roleOrReason"
-                placeholder="Role / Position"
-                value={currentWork.roleOrReason}
-                onChange={(e) =>
-                  setCurrentWork({
-                    ...currentWork,
-                    roleOrReason: e.target.value,
-                  })
-                }
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-              />
-              <input
-                name="workYear"
-                placeholder="Inclusive Years"
-                value={currentWork.workYear}
-                onChange={(e) =>
-                  setCurrentWork({ ...currentWork, workYear: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-              />
-              <button
-                type="button"
-                onClick={addWorkExperience}
-                disabled={!isCurrentWorkComplete}
-                className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
-              >
-                Add Experience
-              </button>
+              <div>
+                <label htmlFor="alumni-company" className="block text-xs font-semibold text-slate-700 mb-1.5">Company Name</label>
+                <input
+                  id="alumni-company"
+                  name="companyName"
+                  autoComplete="organization"
+                  placeholder="Company Name"
+                  value={currentWork.companyName}
+                  onChange={(e) =>
+                    setCurrentWork({ ...currentWork, companyName: e.target.value })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-role" className="block text-xs font-semibold text-slate-700 mb-1.5">Role / Position</label>
+                <input
+                  id="alumni-role"
+                  name="roleOrReason"
+                  autoComplete="organization-title"
+                  placeholder="Role / Position"
+                  value={currentWork.roleOrReason}
+                  onChange={(e) =>
+                    setCurrentWork({
+                      ...currentWork,
+                      roleOrReason: e.target.value,
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-workYear" className="block text-xs font-semibold text-slate-700 mb-1.5">Inclusive Years</label>
+                <input
+                  id="alumni-workYear"
+                  name="workYear"
+                  placeholder="Inclusive Years (e.g. 2020-2024)"
+                  value={currentWork.workYear}
+                  onChange={(e) =>
+                    setCurrentWork({ ...currentWork, workYear: e.target.value })
+                  }
+                  className={`${fieldCls} tabular-nums`}
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={addWorkExperience}
+                  disabled={!isCurrentWorkComplete}
+                  className="w-full min-h-11 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+                >
+                  Add Experience
+                </button>
+              </div>
             </div>
             <div className="space-y-2">
               {workExperiences.map((work, index) => (
                 <div
                   key={index}
-                  className="bg-blue-50 p-3 rounded border border-blue-200 flex justify-between items-start"
+                  className="bg-blue-50 p-3.5 rounded-xl border border-blue-200 flex justify-between items-start gap-3"
                 >
                   <div>
-                    <p className="font-semibold">{work.companyName}</p>
-                    <p className="text-sm text-gray-600">{work.roleOrReason}</p>
-                    <p className="text-sm text-gray-500">{work.workYear}</p>
+                    <p className="font-semibold text-slate-900">{work.companyName}</p>
+                    <p className="text-sm text-slate-700">{work.roleOrReason}</p>
+                    <p className="text-sm text-slate-600 tabular-nums">{work.workYear}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeWorkExperience(index)}
-                    className="text-red-600 hover:text-red-800"
+                    className="min-h-11 px-3 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-100 transition-colors"
                   >
                     Remove
                   </button>
@@ -602,102 +667,119 @@ export default function JoinAlumniPage() {
           </Reveal>
 
           {/* Certificates & Licenses */}
-          <Reveal delay={0.4}>
+          <Reveal delay={0.2}>
           <div>
-            <h2 className="text-lg font-bold mb-4">Certificates & Licenses</h2>
-            <div className="flex gap-2 mb-4">
-              <select
-                value={selectedCertificate}
-                onChange={(e) => setSelectedCertificate(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-              >
-                <option value="">Select Certificate</option>
-                <option>Not on the list</option>
-                <option>TESDA NC II</option>
-                <option>TESDA NC III</option>
-                <option>Professional License (PRC)</option>
-                <option>Civil Service Eligibility</option>
-                <option>Training Certificate</option>
-              </select>
+            <SectionEyebrow>Credentials</SectionEyebrow>
+            <h2 className="text-lg font-bold mb-4 text-slate-900">Certificates &amp; Licenses</h2>
+            <div className="flex flex-col sm:flex-row gap-2 mb-4">
+              <div className="flex-1">
+                <Combobox
+                  label="Select Certificate"
+                  options={certificateOptions}
+                  value={selectedCertificate}
+                  onChange={setSelectedCertificate}
+                  placeholder="Select Certificate"
+                  emptyOptionLabel="Clear selection"
+                />
+              </div>
               <button
                 type="button"
                 onClick={addCertificate}
-                className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+                className="min-h-11 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shrink-0"
               >
                 Add
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {certificates.map((item) => (
-                <motion.span
-                  key={item}
-                  className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full flex items-center gap-2"
-                  whileHover={reduced ? undefined : { scale: 1.05 }}
-                  whileTap={reduced ? undefined : { scale: 0.95 }}
-                >
-                  {item}
-                  <button
-                    type="button"
-                    onClick={() => removeCertificate(item)}
-                    className="text-blue-800 hover:text-blue-600"
+              <AnimatePresence>
+                {certificates.map((item) => (
+                  <motion.span
+                    key={item}
+                    initial={reduced ? undefined : { opacity: 0, scale: 0.9 }}
+                    animate={reduced ? undefined : { opacity: 1, scale: 1 }}
+                    exit={reduced ? undefined : { opacity: 0, scale: 0.9 }}
+                    className="bg-blue-100 text-blue-900 pl-3 pr-1.5 py-1.5 rounded-full flex items-center gap-1.5 text-sm font-medium"
                   >
-                    ×
-                  </button>
-                </motion.span>
-              ))}
+                    {item}
+                    <button
+                      type="button"
+                      onClick={() => removeCertificate(item)}
+                      aria-label={`Remove ${item}`}
+                      className="icon-hit-target w-7 h-7 rounded-full inline-flex items-center justify-center text-blue-900 hover:bg-blue-200 transition-colors"
+                    >
+                      ×
+                    </button>
+                  </motion.span>
+                ))}
+              </AnimatePresence>
             </div>
           </div>
           </Reveal>
 
           {/* Reflection */}
-          <Reveal delay={0.5}>
+          <Reveal delay={0.25}>
           <div>
             <SectionEyebrow>Reflection</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Reflection</h2>
-            <textarea
-              name="experience"
-              placeholder="How was your experience with LCCB ETEEAP?"
-              value={experience}
-              onChange={(e) => setExperience(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition mb-4"
-              rows={4}
-              required
-            />
-            <textarea
-              name="transformation"
-              placeholder="How did the LCCB ETEEAP transform your career as a professional?"
-              value={transformation}
-              onChange={(e) => setTransformation(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
-              rows={4}
-              required
-            />
+            <h2 className="text-lg font-bold mb-4 text-slate-900">Reflection</h2>
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="alumni-experience" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  How was your experience with LCCB ETEEAP?
+                </label>
+                <textarea
+                  id="alumni-experience"
+                  name="experience"
+                  placeholder="How was your experience with LCCB ETEEAP?"
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                  className={`${fieldCls} leading-relaxed`}
+                  rows={4}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="alumni-transformation" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  How did LCCB ETEEAP transform your career as a professional?
+                </label>
+                <textarea
+                  id="alumni-transformation"
+                  name="transformation"
+                  placeholder="How did the LCCB ETEEAP transform your career as a professional?"
+                  value={transformation}
+                  onChange={(e) => setTransformation(e.target.value)}
+                  className={`${fieldCls} leading-relaxed`}
+                  rows={4}
+                  required
+                />
+              </div>
+            </div>
           </div>
           </Reveal>
 
           {/* Profile Visibility */}
-          <Reveal delay={0.6}>
+          <Reveal delay={0.3}>
           <div>
             <SectionEyebrow>Privacy</SectionEyebrow>
-            <h2 className="text-lg font-bold mb-4">Profile Visibility</h2>
+            <label htmlFor="alumni-visibility" className="block text-lg font-bold mb-4 text-slate-900">Profile Visibility</label>
             <select
+              id="alumni-visibility"
               name="visibility"
               value={visibility}
               onChange={(e) => setVisibility(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 ring-1 ring-transparent focus:ring-2 focus:ring-blue-500 focus:outline-hidden w-full transition"
+              className={fieldCls}
               required
             >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
+              <option value="public">Public (Visible in Alumni Feed)</option>
+              <option value="private">Private (Only visible to administrators)</option>
             </select>
           </div>
           </Reveal>
 
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between pt-2">
             <button
               type="button"
               onClick={() => router.back()}
-              className="w-full md:w-40 border border-slate-300 bg-white text-slate-900 py-3 rounded-xl font-semibold transition hover:bg-slate-50"
+              className="w-full md:w-40 min-h-11 border border-slate-300 bg-white text-slate-900 py-3 rounded-xl font-semibold transition hover:bg-slate-50"
             >
               Back
             </button>
@@ -705,14 +787,14 @@ export default function JoinAlumniPage() {
               type="button"
               onClick={saveDraft}
               disabled={savingDraft}
-              className="w-full md:w-40 bg-slate-900 text-white py-3 rounded-xl font-semibold transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-500"
+              className="w-full md:w-40 min-h-11 bg-slate-900 text-white py-3 rounded-xl font-semibold transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-500"
             >
               {savingDraft ? "Saving Draft..." : "Save Draft"}
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="w-full md:w-40 bg-blue-700 text-white py-3 rounded-xl font-semibold transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+              className="w-full md:w-40 min-h-11 bg-blue-700 text-white py-3 rounded-xl font-semibold transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
             >
               {loading ? "Saving..." : isEditMode ? "Save Changes" : "Submit"}
             </button>
@@ -720,53 +802,49 @@ export default function JoinAlumniPage() {
         </form>
       </div>
 
-      {showDraftConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <h3 className="text-xl font-semibold text-slate-900">Save Draft</h3>
-            <p className="mt-3 text-sm text-slate-600">
-              Are you sure you want to save this form as a draft? You can complete it later.
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={cancelSaveDraft}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmSaveDraft}
-                className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
-              >
-                Save Draft
-              </button>
-            </div>
+      <Modal open={showDraftConfirm} onClose={cancelSaveDraft} size="sm" labelledBy="alumni-draft-title">
+        <div className="p-6">
+          <h3 id="alumni-draft-title" className="text-xl font-semibold text-slate-900">Save Draft</h3>
+          <p className="mt-3 text-sm text-slate-600 max-w-prose">
+            Are you sure you want to save this form as a draft? You can complete it later.
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={cancelSaveDraft}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmSaveDraft}
+              className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              Save Draft
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
-      {showSubmissionInfoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
-            <h3 className="text-xl font-semibold text-slate-900">Submission Sent</h3>
-            <p className="mt-3 text-sm text-slate-600">
-              {infoModalMessage}
-            </p>
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={closeSubmissionInfoModal}
-                className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
-              >
-                OK
-              </button>
-            </div>
+      <Modal open={showSubmissionInfoModal} onClose={closeSubmissionInfoModal} size="md" labelledBy="alumni-submitted-title">
+        <div className="p-6">
+          <h3 id="alumni-submitted-title" className="text-xl font-semibold text-slate-900">Submission Sent</h3>
+          <p className="mt-3 text-sm text-slate-600 max-w-prose">
+            {infoModalMessage}
+          </p>
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              onClick={closeSubmissionInfoModal}
+              className="min-h-11 rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              OK
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
       </div>
-    </main>
+    </div>
   );
 }

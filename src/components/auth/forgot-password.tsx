@@ -40,25 +40,46 @@ export default function ForgotPasswordForm() {
               <p className="text-muted text-sm">Enter your email to receive a reset link</p>
             </div>
             {sent ? (
-              <div className="text-center">
-                <p className="text-green-700 mb-4">{message}</p>
-                <Link href="/auth/signin" className="text-blue-600 hover:text-blue-700 font-semibold">Return to Sign In</Link>
+              <div className="text-center" role="status">
+                <p className="text-green-700 mb-4 max-w-prose">{message}</p>
+                <Link href="/auth/signin" className="inline-flex min-h-11 items-center text-blue-600 hover:text-blue-700 font-semibold">Return to Sign In</Link>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted w-4 h-4" />
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none transition" />
+                <div>
+                  <label htmlFor="forgot-email" className="block text-sm font-medium text-foreground mb-1.5">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted w-4 h-4" aria-hidden="true" />
+                    <input
+                      id="forgot-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      required
+                      className="w-full min-h-11 pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-500 focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none transition"
+                    />
+                  </div>
                 </div>
-                {error ? <p className="text-red-600 text-sm">{error}</p> : null}
-                <button type="submit" disabled={loading}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition disabled:opacity-50">
+                {error ? (
+                  <p role="alert" className="text-red-600 text-sm font-medium bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    {error}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full min-h-11 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition disabled:opacity-50"
+                >
                   {loading ? "Sending..." : "Send Reset Link"}
                 </button>
                 <div className="text-center">
-                  <Link href="/auth/signin" className="inline-flex items-center gap-1 text-sm text-muted hover:text-blue-600">
-                    <ArrowLeft size={16} /> Back to Sign In
+                  <Link href="/auth/signin" className="inline-flex min-h-11 items-center gap-1 text-sm text-slate-600 hover:text-blue-600 font-medium">
+                    <ArrowLeft size={16} aria-hidden="true" /> Back to Sign In
                   </Link>
                 </div>
               </form>

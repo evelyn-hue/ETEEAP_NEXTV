@@ -2,14 +2,13 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import api_links from "@/config/api_link.json";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   FileText,
   File,
   Image,
   CheckCircle,
   Upload,
-  ArrowLeft,
   Trash2,
   Loader,
   AlertCircle,
@@ -22,6 +21,9 @@ import {
 } from "lucide-react";
 import Reveal from "@/components/shared/Reveal";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
+import Modal from "@/components/shared/Modal";
+import ToastBanner, { type ToastState } from "@/components/shared/Toast";
+import Skeleton from "@/components/shared/Skeleton";
 import {
   ALL_DOCUMENTS,
   isDocumentRequired,
@@ -39,11 +41,6 @@ interface Application {
   isBusinessOwner?: string;
   created_at?: string;
   [key: string]: string | undefined;
-}
-
-interface Toast {
-  message: string;
-  type: "success" | "error" | "info";
 }
 
 interface MyApplicationResponse {
@@ -114,12 +111,13 @@ export default function ApplicationStatus() {
   const [verified, setVerified] = useState<Record<string, boolean>>({});
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
   const [fileInputs, setFileInputs] = useState<Record<string, File | null>>({});
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [loading, setLoading] = useState(true);
   const [draggedOver, setDraggedOver] = useState<string | null>(null);
   const [alumniProfile, setAlumniProfile] = useState<Record<string, unknown> | null>(null);
   const [reminding, setReminding] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
     setToast({ message, type });
@@ -294,10 +292,12 @@ export default function ApplicationStatus() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm("Delete this application? This action cannot be undone.")) {
-      return;
-    }
+  const handleDelete = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    setShowDeleteConfirm(false);
 
     if (!app?.id) {
       showToast("Application ID is not available.", "error");
@@ -395,9 +395,9 @@ export default function ApplicationStatus() {
     <section className="relative w-full h-72 flex items-center justify-center overflow-hidden bg-primary">
       <div className="absolute inset-0 bg-black/40" />
       <div className="relative z-10 text-center px-6">
-        <SectionEyebrow className="text-white/80">Application</SectionEyebrow>
-        <h1 className="text-4xl md:text-5xl font-bold text-white font-display">Status</h1>
-        <p className="text-white/70 mt-4 max-w-xl mx-auto">
+        <SectionEyebrow className="text-white/85">Application</SectionEyebrow>
+        <h1 className="text-4xl md:text-5xl font-bold text-white font-display tracking-[-0.025em]">Status</h1>
+        <p className="text-white/85 mt-4 max-w-prose mx-auto">
           Track your application progress, review submitted documents, and manage your enrollment.
         </p>
       </div>
@@ -406,31 +406,45 @@ export default function ApplicationStatus() {
 
   if (loading) {
     return (
-      <main>
+      <div>
         {heroSection}
-        <div className="max-w-6xl mx-auto px-4 py-20">
-          <div className="flex items-center justify-center p-12">
-            <Loader className="w-8 h-8 animate-spin text-blue-600" />
+        <div className="max-w-6xl mx-auto px-4 py-20 space-y-8">
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8 grid md:grid-cols-3 gap-6">
+            <div className="md:col-span-2 space-y-3">
+              <Skeleton className="h-9 w-2/3" />
+              <Skeleton className="h-5 w-1/3" />
+              <Skeleton className="h-4 w-40" />
+            </div>
+            <Skeleton className="h-24 rounded-xl" />
+          </div>
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8 space-y-6">
+            <Skeleton className="h-4 w-full rounded-full" />
+            <div className="grid md:grid-cols-3 gap-4">
+              <Skeleton className="h-24 rounded-xl" />
+              <Skeleton className="h-24 rounded-xl" />
+              <Skeleton className="h-24 rounded-xl" />
+            </div>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
-  if (!app) {
+  if (!app || String(app.form_status || "").toLowerCase().includes("delete")) {
     return (
-      <main>
+      <div>
         {heroSection}
         <div className="max-w-6xl mx-auto px-4 py-20">
           {alumniProfile ? (
-            <div className="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/30 p-8">
+            <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8">
               <AlumniStatusCard profile={alumniProfile} />
               <div className="text-center mt-8 pt-6 border-t border-slate-100">
-                <SectionEyebrow className="text-slate-400">Next Step</SectionEyebrow>
-                <p className="text-slate-600 mt-2 mb-5">You haven&apos;t submitted a program application yet.</p>
+                <SectionEyebrow className="text-slate-600">Next Step</SectionEyebrow>
+                <p className="text-slate-600 mt-2 mb-5 max-w-prose mx-auto">You haven&apos;t submitted a program application yet.</p>
                 <button
+                  type="button"
                   onClick={() => router.push("/courses")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs"
                 >
                   Apply to a Program
                 </button>
@@ -438,19 +452,20 @@ export default function ApplicationStatus() {
             </div>
           ) : (
             <div className="max-w-lg mx-auto text-center">
-              <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-12">
+              <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-12">
                 <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <FileText className="w-8 h-8 text-slate-400" />
+                  <FileText className="w-8 h-8 text-slate-500" aria-hidden="true" />
                 </div>
-                <SectionEyebrow className="text-slate-400">Get Started</SectionEyebrow>
+                <SectionEyebrow className="text-slate-600">Get Started</SectionEyebrow>
                 <h2 className="text-2xl font-bold text-slate-900 mt-3 mb-2 font-display">No Applications Yet</h2>
-                <p className="text-slate-500 mb-8">
+                <p className="text-slate-600 mb-8 max-w-prose mx-auto">
                   No applications found. Choose your path below.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
                   <button
+                    type="button"
                     onClick={() => router.push("/courses")}
-                    className="flex-1 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs"
+                    className="flex-1 min-h-11 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs"
                   >
                     Apply to Program
                   </button>
@@ -459,7 +474,7 @@ export default function ApplicationStatus() {
             </div>
           )}
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -498,37 +513,24 @@ export default function ApplicationStatus() {
   };
 
   return (
-    <main>
+    <div>
       {heroSection}
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed top-4 right-4 px-4 py-3 rounded-lg text-white z-50 ${
-            toast.type === "success"
-              ? "bg-green-500"
-              : toast.type === "error"
-              ? "bg-red-500"
-              : "bg-blue-500"
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
+      <ToastBanner toast={toast} position="top-right" onDismiss={() => setToast(null)} />
 
       <div className="max-w-6xl mx-auto px-4 py-20">
         {/* Status Card */}
         <Reveal>
         <div className="mb-12">
-          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/30 p-8">
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8">
             <div className="grid md:grid-cols-3 gap-8">
               <div className="md:col-span-2">
-                <h2 className="text-4xl font-bold text-gray-900 mb-2">
+                <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-2">
                   {app.program}
                 </h2>
-                <p className="text-lg text-gray-600 mb-4">{app.applicantName}</p>
-                <div className="flex items-center gap-2 text-sm text-gray-500">
-                  <Clock className="w-4 h-4" />
+                <p className="text-lg text-slate-700 mb-4">{app.applicantName}</p>
+                <div className="flex items-center gap-2 text-sm text-slate-600 tabular-nums">
+                  <Clock className="w-4 h-4" aria-hidden="true" />
                   <span>
                     Submitted:{" "}
                     {app.created_at
@@ -538,9 +540,9 @@ export default function ApplicationStatus() {
                 </div>
               </div>
               <div className="md:col-span-1">
-                <div className="sticky top-8">
-                  <div className="bg-gray-50 rounded-xl p-6 border border-gray-200">
-                    <p className="text-sm font-medium text-gray-500 mb-2">Status</p>
+                <div className="sticky top-24">
+                  <div className="bg-slate-50 rounded-xl p-6 border border-slate-200">
+                    <p className="text-sm font-medium text-slate-600 mb-2">Status</p>
                     <div
                       className={`inline-flex px-4 py-2 rounded-full font-semibold text-sm ${getStatusBadgeClass()}`}
                     >
@@ -620,18 +622,16 @@ export default function ApplicationStatus() {
             {/* Progress Bar */}
             <div className="mb-8">
               <div className="flex justify-between items-center mb-3">
-                <p className="text-sm font-medium text-gray-700">Documents Uploaded</p>
-                <p className="text-sm font-semibold text-blue-600">{progressPercentage}%</p>
+                <p className="text-sm font-medium text-slate-700">Documents Uploaded</p>
+                <p className="text-sm font-semibold text-blue-700 tabular-nums">{progressPercentage}%</p>
               </div>
-              <div className="h-3 w-full rounded-full bg-gray-200 overflow-hidden">
-                <motion.div
-                  initial={reduced ? undefined : { width: 0 }}
-                  animate={{ width: `${progressPercentage}%` }}
-                  transition={reduced ? undefined : { duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
-                  className="h-full bg-linear-to-r from-blue-500 to-blue-600"
-                />
-              </div>
-              <p className="text-xs text-gray-500 mt-2">
+              <progress
+                value={progressPercentage}
+                max={100}
+                aria-label="Required documents uploaded"
+                className="w-full h-3 rounded-full overflow-hidden accent-blue-600 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-blue-600 [&::-moz-progress-bar]:bg-blue-600"
+              />
+              <p className="text-xs text-slate-600 mt-2 tabular-nums">
                 {uploadedCount} of {DOCUMENTS.length} documents uploaded
               </p>
             </div>
@@ -639,16 +639,16 @@ export default function ApplicationStatus() {
             {/* Statistics Cards */}
             <div className="grid md:grid-cols-3 gap-4">
               <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-                <p className="text-xs font-medium text-blue-600 uppercase mb-2">Uploaded</p>
-                <p className="text-3xl font-bold text-blue-900">{uploadedCount}</p>
+                <p className="text-xs font-medium text-blue-700 uppercase mb-2">Uploaded</p>
+                <p className="text-3xl font-bold text-blue-900 tabular-nums">{uploadedCount}</p>
               </div>
               <div className="bg-red-50 border border-red-100 rounded-xl p-4">
-                <p className="text-xs font-medium text-red-600 uppercase mb-2">Missing</p>
-                <p className="text-3xl font-bold text-red-900">{missingCount}</p>
+                <p className="text-xs font-medium text-red-700 uppercase mb-2">Missing</p>
+                <p className="text-3xl font-bold text-red-900 tabular-nums">{missingCount}</p>
               </div>
               <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
-                <p className="text-xs font-medium text-emerald-600 uppercase mb-2">Verified</p>
-                <p className="text-3xl font-bold text-emerald-900">{verifiedCount}</p>
+                <p className="text-xs font-medium text-emerald-700 uppercase mb-2">Verified</p>
+                <p className="text-3xl font-bold text-emerald-900 tabular-nums">{verifiedCount}</p>
               </div>
             </div>
           </div>
@@ -676,25 +676,18 @@ export default function ApplicationStatus() {
           <h2 className="text-3xl font-bold text-center text-gray-900 mb-8 font-display">Documents & Status</h2>
 
           {/* Toolbar */}
-          <div className="flex items-center justify-between gap-4 mb-6">
-            <button
-              onClick={() => router.back()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to Applications
-            </button>
-
-            {(statusLower.includes("reject") || statusLower.includes("draft")) && (
+          {(statusLower.includes("reject") || statusLower.includes("draft")) && (
+            <div className="flex flex-wrap items-center justify-end gap-4 mb-6">
               <button
+                type="button"
                 onClick={handleDelete}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 border-red-600 text-red-600 font-medium hover:bg-red-50 transition text-sm"
+                className="inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl border-2 border-red-600 text-red-700 font-medium hover:bg-red-50 transition text-sm"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
                 Delete Application
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
         <Reveal>
         <div className="mb-12">
@@ -704,41 +697,48 @@ export default function ApplicationStatus() {
               type="button"
               onClick={goPrev}
               disabled={activeIndex === 0}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="inline-flex min-h-11 items-center gap-1 px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               Previous
             </button>
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-slate-700 tabular-nums">
               File {activeIndex + 1} of {DOCUMENTS.length}
             </p>
             <button
               type="button"
               onClick={goNext}
               disabled={activeIndex === DOCUMENTS.length - 1}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="inline-flex min-h-11 items-center gap-1 px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
               Next
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-2 mb-8">
-            {DOCUMENTS.map((d, i) => (
-              <button
-                key={d.key}
-                type="button"
-                onClick={() => goToDoc(i)}
-                aria-label={`Go to ${d.label}`}
-                title={d.label}
-                className={`h-2.5 rounded-full transition-all duration-200 ${
-                  i === activeIndex ? "w-6 bg-blue-600" : "w-2.5 bg-gray-300 hover:bg-gray-400"
-                }`}
-              />
-            ))}
-          </div>
+          <LayoutGroup id="app-status-doc-dots">
+            <div className="flex flex-wrap justify-center gap-3 mb-8">
+              {DOCUMENTS.map((d, i) => {
+                const isActive = i === activeIndex;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    onClick={() => goToDoc(i)}
+                    aria-label={`Go to ${d.label}`}
+                    aria-current={isActive ? "step" : undefined}
+                    title={d.label}
+                    className={`icon-hit-target relative h-3 rounded-full transition-colors duration-200 ${
+                      isActive ? "w-8 bg-blue-600" : "w-3 bg-slate-300 hover:bg-slate-400"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </LayoutGroup>
 
           <div className="mx-auto max-w-2xl">
+          <AnimatePresence mode="wait">
           {(() => {
             const d = DOCUMENTS[activeIndex];
               const val = app[d.key];
@@ -757,15 +757,19 @@ export default function ApplicationStatus() {
               };
 
               return (
-                <div
+                <motion.div
                   id={`doc-${d.key}`}
                   key={d.key}
-                  className={`rounded-xl border transition-all duration-300 ${
+                  initial={reduced ? undefined : { opacity: 0, y: 6 }}
+                  animate={reduced ? undefined : { opacity: 1, y: 0 }}
+                  exit={reduced ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className={`rounded-2xl border transition-shadow duration-300 ${
                     isVerified
                       ? "bg-emerald-50 border-emerald-200"
                       : val
-                      ? "bg-white border-gray-200 hover:shadow-md"
-                      : "bg-gray-50 border-gray-200"
+                      ? "bg-white border-slate-200 hover:shadow-md"
+                      : "bg-slate-50 border-slate-200"
                   }`}
                 >
                   <div className="p-6">
@@ -814,11 +818,6 @@ export default function ApplicationStatus() {
                           Missing
                         </span>
                       )}
-                      {remark && !isVerified && (
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
-                          Needs Revision
-                        </span>
-                      )}
                     </div>
 
                     {/* File Preview */}
@@ -844,6 +843,7 @@ export default function ApplicationStatus() {
                                   <iframe
                                     src={singleUrl}
                                     title={`${d.label} ${urlIndex + 1}`}
+                                    loading="lazy"
                                     className="w-full h-64"
                                   />
                                 </div>
@@ -929,27 +929,29 @@ export default function ApplicationStatus() {
                     {/* Upload Button — only remarked file */}
                     {canEditDoc(d.key) && (
                       <button
+                        type="button"
                         disabled={!fileInputs[d.key] || uploadingDoc === d.key}
                         onClick={() => handleResubmit(d.key)}
-                        className="w-full mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition font-medium flex items-center justify-center gap-2"
+                        className="w-full min-h-11 mt-3 px-4 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition font-medium flex items-center justify-center gap-2"
                       >
                         {uploadingDoc === d.key ? (
                           <>
-                            <Loader className="w-4 h-4 animate-spin" />
+                            <Loader className="w-4 h-4 animate-spin" aria-hidden="true" />
                             Uploading...
                           </>
                         ) : (
                           <>
-                            <Upload className="w-4 h-4" />
+                            <Upload className="w-4 h-4" aria-hidden="true" />
                             {val ? "Resubmit" : "Upload"}
                           </>
                         )}
                       </button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
           })()}
+          </AnimatePresence>
           </div>
 
           {/* Bottom Nav */}
@@ -958,22 +960,22 @@ export default function ApplicationStatus() {
               type="button"
               onClick={goPrev}
               disabled={activeIndex === 0}
-              className="inline-flex items-center gap-1 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="inline-flex min-h-11 items-center gap-1 px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               Previous
             </button>
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-slate-700 tabular-nums">
               File {activeIndex + 1} of {DOCUMENTS.length}
             </p>
             <button
               type="button"
               onClick={goNext}
               disabled={activeIndex === DOCUMENTS.length - 1}
-              className="inline-flex items-center gap-1 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="inline-flex min-h-11 items-center gap-1 px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
               Next
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -983,13 +985,38 @@ export default function ApplicationStatus() {
         {/* Alumni registration status */}
         {alumniProfile ? (
           <Reveal>
-          <div className="mt-8 bg-white rounded-xl shadow-sm p-8">
+          <div className="mt-8 bg-white rounded-2xl shadow-sm p-8">
             <AlumniStatusCard profile={alumniProfile} />
           </div>
           </Reveal>
         ) : null}
       </div>
-    </main>
+
+      <Modal open={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} size="sm" labelledBy="delete-app-modal-title">
+        <div className="p-6">
+          <h3 id="delete-app-modal-title" className="text-lg font-semibold text-slate-900">Delete Application?</h3>
+          <p className="mt-3 text-sm text-slate-600 max-w-prose">
+            Delete this application? This action cannot be undone.
+          </p>
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(false)}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmDelete}
+              className="min-h-11 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            >
+              Delete Application
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
   );
 }
 

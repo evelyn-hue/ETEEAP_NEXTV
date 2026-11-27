@@ -35,18 +35,25 @@ export default function AdminPage({ children }: Props) {
 
   if (!authorized) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-warm">
+      <div
+        className="flex min-h-screen items-center justify-center bg-surface-warm"
+        role="status"
+        aria-label="Verifying admin session"
+      >
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <PageTransition className="flex min-h-screen bg-surface-warm" style={{ backgroundImage: "var(--bg-interior)" }}>
+    <PageTransition
+      className="flex min-h-screen bg-surface-warm"
+      style={{ backgroundImage: "var(--bg-interior)" }}
+    >
       <div className="md:w-64 shrink-0">
         <SideNav />
       </div>
-      <div className="flex-1 overflow-hidden">
+      <div id="main-content" tabIndex={-1} className="flex-1 min-w-0 overflow-x-clip outline-none">
         {children}
       </div>
     </PageTransition>

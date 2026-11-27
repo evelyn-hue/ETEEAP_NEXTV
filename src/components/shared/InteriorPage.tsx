@@ -29,18 +29,22 @@ export default function InteriorPage({ children, variant = "public", showFooter 
   }, []);
 
   return (
-    <PageTransition>
+    <PageTransition className="flex-1 flex flex-col">
       {variant === "public" ? (
-        <div className="min-h-screen bg-surface-warm" style={{ backgroundImage: "var(--bg-interior)" }}>
+        <div className="min-h-screen flex flex-col bg-surface-warm" style={{ backgroundImage: "var(--bg-interior)" }}>
           <Header showProfile={showProfile} email={email} />
-          {children}
+          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
+            {children}
+          </main>
           {showFooter && <Footer />}
         </div>
       ) : (
-        <>
+        <div className="min-h-screen flex flex-col">
           {isSigninOrSignup && <Header showProfile={showProfile} email={email} />}
-          {children}
-        </>
+          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
+            {children}
+          </main>
+        </div>
       )}
     </PageTransition>
   );

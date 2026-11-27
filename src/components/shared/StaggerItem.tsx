@@ -5,11 +5,18 @@ import { ReactNode } from "react";
 type StaggerItemProps = { children: ReactNode; className?: string };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.25, 0.1, 0.25, 1] } },
+  hidden: { opacity: 0, y: 14 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 360, damping: 30, mass: 0.75 },
+  },
 };
 
-export default function StaggerItem({ children, className = "" }: StaggerItemProps) {
+export default function StaggerItem({
+  children,
+  className = "",
+}: StaggerItemProps) {
   const reduced = useReducedMotion();
 
   if (reduced) return <div className={className}>{children}</div>;
