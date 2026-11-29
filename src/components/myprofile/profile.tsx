@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Fetch_to from "@/utilities/Fetch_to";
 import Fetch_toFile from "@/utilities/Fetch_toFile";
+import api_link from "@/config/api_link.json";
 import { useAuth } from "@/context/AuthContext";
 import imgSrc from "@/config/img_src.json";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
@@ -21,7 +22,18 @@ type MyprofileProps = {
 function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: () => void } = {}) {
   const reduced = useReducedMotion();
   const router = useRouter();
-  const { email, fullName: authFullName, phone: authPhone, civil_status: authCivilStatus, profilePicture: authProfilePicture, loading: authLoading, refreshAuth, logout } = useAuth();
+  const {
+    email,
+    fullName: authFullName,
+    phone: authPhone,
+    civil_status: authCivilStatus,
+    profilePicture: authProfilePicture,
+    role,
+    isLoggedIn,
+    loading: authLoading,
+    refreshAuth,
+    logout,
+  } = useAuth();
   const [preview, setPreview] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -35,6 +47,44 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
   const [fullName, setFullName] = useState(authFullName || "");
   const [phone, setPhone] = useState(authPhone || "");
   const [civilStatus, setCivilStatus] = useState(authCivilStatus || "");
+
+  // Registration fields (read-only when present on auth record)
+  const [sex, setSex] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [companyName, setCompanyName] = useState("");
+
+  useEffect(() => {
+    if (!authLoading && isLoggedIn && role === "alumni") {
+      router.replace("/alumni/alumniform");
+    }
+  }, [authLoading, isLoggedIn, role, router]);
+
+  useEffect(() => {
+    if (authLoading || !isLoggedIn || role === "alumni") return;
+    let active = true;
+    (async () => {
+      try {
+        let res = await Fetch_to(api_link.jwt.verify);
+        if (!res.success && typeof window !== "undefined") {
+          const token = localStorage.getItem("authToken") || sessionStorage.getItem("authToken");
+          if (token) {
+            res = await Fetch_to(api_link.jwt.verify, {}, { Authorization: `Bearer ${token}` });
+          }
+        }
+        const userRecord = res.success ? res.data?.message?.final_data?.data?.[0] : null;
+        if (active && userRecord) {
+          setSex(typeof userRecord.sex === "string" ? userRecord.sex : "");
+          setIndustry(typeof userRecord.industry === "string" ? userRecord.industry : "");
+          setCompanyName(typeof userRecord.company_name === "string" ? userRecord.company_name : "");
+        }
+      } catch {
+        // Non-critical optional registration fields
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, isLoggedIn, role]);
 
   useEffect(() => {
     if (!authLoading && !preview) {
@@ -168,7 +218,7 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
     setShowSignOutConfirm(false);
   };
 
-  if (authLoading) {
+  if (authLoading || (isLoggedIn && role === "alumni")) {
     return (
       <div className="mx-auto max-w-4xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:p-8 space-y-6">
         <div className="flex items-center gap-6">
@@ -396,6 +446,27 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
                 )}
               </AnimatePresence>
             </div>
+
+            {sex && (
+              <div className="rounded-2xl bg-slate-50 p-4">
+                <p className="text-xs uppercase tracking-wide text-slate-600 font-semibold">Sex</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{sex}</p>
+              </div>
+            )}
+
+            {industry && (
+              <div className="rounded-2xl bg-slate-50 p-4">
+                <p className="text-xs uppercase tracking-wide text-slate-600 font-semibold">Industry</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{industry}</p>
+              </div>
+            )}
+
+            {companyName && (
+              <div className="rounded-2xl bg-slate-50 p-4">
+                <p className="text-xs uppercase tracking-wide text-slate-600 font-semibold">Company Name</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{companyName}</p>
+              </div>
+            )}
           </div>
 
           {isEditing && (
