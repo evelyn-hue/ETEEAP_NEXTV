@@ -10,7 +10,6 @@ import {
   motion,
   useReducedMotion,
 } from "framer-motion";
-import { Myprofile } from "@/components/myprofile";
 import { useAuth } from "@/context/AuthContext";
 import { Fetch_to } from "@/utilities";
 import Modal from "@/components/shared/Modal";
@@ -33,12 +32,13 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
     isLoggedIn,
     logout,
     isAdmin,
+    role,
     loading: authLoading,
   } = useAuth();
+  const profileHref = role === "alumni" ? "/alumni/alumniform" : "/myprofile";
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isCompactWidth, setIsCompactWidth] = useState(false);
   const [notifications, setNotifications] = useState<
@@ -380,7 +380,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
                           type="button"
                           onClick={() => {
                             setProfileOpen(false);
-                            setProfileModalOpen(true);
+                            router.push(profileHref);
                           }}
                           className="w-full rounded-xl bg-blue-600 px-3.5 py-2.5 text-left font-medium text-white hover:bg-blue-700 transition-colors"
                         >
@@ -487,17 +487,26 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
 
           <div className="mt-6 border-t border-slate-200 pt-5">
             {isLoggedIn ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  setIsMobileNavOpen(false);
-                  await logout();
-                  router.push("/");
-                }}
-                className="w-full min-h-11 rounded-xl border border-red-200 bg-red-50 py-2.5 text-center font-semibold text-red-700 hover:bg-red-100 transition"
-              >
-                Sign Out
-              </button>
+              <div className="flex flex-col gap-2.5">
+                <Link
+                  href={profileHref}
+                  onClick={() => setIsMobileNavOpen(false)}
+                  className="flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 py-2.5 font-semibold text-white hover:bg-blue-700 transition"
+                >
+                  Account Info
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setIsMobileNavOpen(false);
+                    await logout();
+                    router.push("/");
+                  }}
+                  className="w-full min-h-11 rounded-xl border border-red-200 bg-red-50 py-2.5 text-center font-semibold text-red-700 hover:bg-red-100 transition"
+                >
+                  Sign Out
+                </button>
+              </div>
             ) : (
               <div className="flex flex-col gap-2.5">
                 <Link
@@ -518,27 +527,6 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
             )}
           </div>
         </nav>
-      </Modal>
-
-      {/* ACCOUNT PROFILE MODAL */}
-      <Modal
-        open={profileModalOpen}
-        onClose={() => setProfileModalOpen(false)}
-        size="xl"
-        label="Account Profile"
-        className="overflow-visible bg-transparent shadow-none"
-      >
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setProfileModalOpen(false)}
-            className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors"
-            aria-label="Close profile"
-          >
-            <FaTimes className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <Myprofile modal />
-        </div>
       </Modal>
     </header>
   );

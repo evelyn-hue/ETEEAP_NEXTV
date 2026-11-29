@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   FiSearch,
@@ -8,34 +9,73 @@ import {
   FiX,
   FiRefreshCw,
   FiUpload,
+  FiCheck,
+  FiAlertTriangle,
+  FiSlash,
+  FiLock,
+  FiGlobe,
+  FiExternalLink,
 } from "react-icons/fi";
 import Fetch_to from "@/utilities/Fetch_to";
 import Reveal from "@/components/shared/Reveal";
 import Skeleton from "@/components/shared/Skeleton";
 import Modal from "@/components/shared/Modal";
 import ToastBanner, { type ToastState } from "@/components/shared/Toast";
+import {
+  type AlumniProfile as BaseAlumniProfile,
+  type VerificationStatus,
+  type WorkExperience,
+  VERIFICATION_STATUSES,
+  VERIFICATION_STATUS_META,
+  normalizeVerificationStatus,
+  mergePrivacySettings,
+} from "@/lib/alumni";
 
-type AlumniProfile = {
-  id: string;
-  full_name: string;
-  nickname: string | null;
-  graduation_year: string | null;
-  birthday: string | null;
-  email: string;
-  educational_attainments: string[] | null;
-  programs: string[] | null;
-  certificates: string[] | null;
-  work_experiences: Array<{
-    companyName: string;
-    roleOrReason: string;
-    workYear: string;
-  }> | null;
-  experience: string | null;
-  transformation: string | null;
-  visibility: "public" | "private";
-  is_graduate?: boolean;
-  created_at: string;
+type LegacyWorkExperience = {
+  companyName?: string;
+  roleOrReason?: string;
+  workYear?: string;
 };
+
+type AlumniProfile = Omit<BaseAlumniProfile, "id" | "created_at" | "work_experiences"> & {
+  id: string;
+  created_at: string;
+  work_experiences: Array<WorkExperience & LegacyWorkExperience>;
+};
+
+const STATUS_BADGE_CLASSES: Record<VerificationStatus, string> = {
+  pending_verification: "bg-amber-100 text-amber-800",
+  verified: "bg-emerald-100 text-emerald-800",
+  needs_revision: "bg-orange-100 text-orange-800",
+  rejected: "bg-red-100 text-red-800",
+};
+
+function VerificationStatusBadge({ status }: { status?: string | null }) {
+  const normalized = normalizeVerificationStatus(status);
+  const meta = VERIFICATION_STATUS_META[normalized];
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_BADGE_CLASSES[normalized]}`}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
+function PrivacyTag({ isPrivate }: { isPrivate: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        isPrivate
+          ? "bg-slate-200 text-slate-700"
+          : "bg-blue-50 text-blue-700"
+      }`}
+    >
+      {isPrivate ? <FiLock size={10} aria-hidden="true" /> : <FiGlobe size={10} aria-hidden="true" />}
+      {isPrivate ? "Private" : "Public"}
+    </span>
+  );
+}
 
 function GraduateBadge({ isGraduate }: { isGraduate?: boolean }) {
   return (
@@ -49,11 +89,22 @@ function GraduateBadge({ isGraduate }: { isGraduate?: boolean }) {
   );
 }
 
-function Detail({ label, value }: { label: string; value: string | null }) {
+function Detail({
+  label,
+  value,
+  isPrivate,
+}: {
+  label: string;
+  value: string | null | undefined;
+  isPrivate?: boolean;
+}) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-sm font-medium text-slate-900">{value || "N/A"}</p>
+      <div className="flex items-center gap-2">
+        <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+        {isPrivate !== undefined && <PrivacyTag isPrivate={isPrivate} />}
+      </div>
+      <p className="mt-1 text-sm font-medium text-slate-900 break-words">{value || "N/A"}</p>
     </div>
   );
 }
@@ -79,7 +130,7 @@ function AlumniActions({
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
       >
         <FiEye aria-hidden="true" />
-        View
+        Review
       </button>
       <button
         type="button"
@@ -112,7 +163,10 @@ export default function AdminAlumni() {
   const [fetching, setFetching] = useState(true);
   const [query, setQuery] = useState("");
   const [graduateFilter, setGraduateFilter] = useState<"all" | "graduate" | "non-graduate">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | VerificationStatus>("all");
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniProfile | null>(null);
+  const [adminRemarks, setAdminRemarks] = useState("");
+  const [remarksError, setRemarksError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
@@ -138,9 +192,14 @@ export default function AdminAlumni() {
       const alumniData = result.data?.data || result.data;
 
       if (result.success && Array.isArray(alumniData)) {
-        setAlumni(alumniData as AlumniProfile[]);
+        const normalized = (alumniData as AlumniProfile[]).map((item) => ({
+          ...item,
+          verification_status: normalizeVerificationStatus(item.verification_status),
+          privacy_settings: mergePrivacySettings(item.privacy_settings),
+        }));
+        setAlumni(normalized);
         setToast({
-          message: `Loaded ${alumniData.length} alumni profiles`,
+          message: `Loaded ${normalized.length} alumni profiles`,
           type: "success",
         });
         setTimeout(() => setToast(null), 3000);
@@ -210,28 +269,134 @@ export default function AdminAlumni() {
     return alumni.reduce(
       (acc, item) => {
         if (item.is_graduate) acc.graduates += 1;
+        const status = normalizeVerificationStatus(item.verification_status);
+        acc[status] += 1;
         return acc;
       },
-      { graduates: 0 }
+      {
+        graduates: 0,
+        pending_verification: 0,
+        verified: 0,
+        needs_revision: 0,
+        rejected: 0,
+      }
     );
   }, [alumni]);
 
   const filteredAlumni = alumni.filter((item) => {
-    const haystack = `${item.full_name} ${item.email} ${item.programs?.join(" ") || ""} ${item.is_graduate ? "graduate" : ""}`.toLowerCase();
+    const status = normalizeVerificationStatus(item.verification_status);
+    const haystack = [
+      item.full_name,
+      item.username || "",
+      item.email,
+      item.programs?.join(" ") || "",
+      item.current_position || "",
+      item.company_name || "",
+      item.industry_category || "",
+      VERIFICATION_STATUS_META[status].label,
+      item.is_graduate ? "graduate" : "",
+    ]
+      .join(" ")
+      .toLowerCase();
     if (!haystack.includes(query.toLowerCase())) return false;
+    if (statusFilter !== "all" && status !== statusFilter) return false;
     if (graduateFilter === "graduate") return item.is_graduate === true;
     if (graduateFilter === "non-graduate") return !item.is_graduate;
     return true;
   });
 
   const sortedAlumni = useMemo(() => {
+    const statusOrder: Record<VerificationStatus, number> = {
+      pending_verification: 0,
+      needs_revision: 1,
+      verified: 2,
+      rejected: 3,
+    };
     return [...filteredAlumni].sort((a, b) => {
-      const aGrad = a.is_graduate ? 0 : 1;
-      const bGrad = b.is_graduate ? 0 : 1;
-      if (aGrad !== bGrad) return aGrad - bGrad;
-      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      const aOrder = statusOrder[normalizeVerificationStatus(a.verification_status)];
+      const bOrder = statusOrder[normalizeVerificationStatus(b.verification_status)];
+      if (aOrder !== bOrder) return aOrder - bOrder;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [filteredAlumni]);
+
+  const openReviewModal = (item: AlumniProfile) => {
+    setSelectedAlumni(item);
+    setAdminRemarks(item.admin_remarks || item.remarks || "");
+    setRemarksError("");
+  };
+
+  const updateVerificationStatus = async (
+    id: string,
+    nextStatus: VerificationStatus
+  ) => {
+    const trimmedRemarks = adminRemarks.trim();
+    if (nextStatus === "needs_revision" && !trimmedRemarks) {
+      setRemarksError("Please enter admin remarks explaining what needs revision.");
+      return;
+    }
+    setRemarksError("");
+
+    const prevAlumni = alumni;
+    const prevSelected = selectedAlumni;
+    const nextRemarksValue = trimmedRemarks || null;
+
+    setUpdatingId(id);
+    setAlumni((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              verification_status: nextStatus,
+              admin_remarks: nextRemarksValue,
+              remarks: nextRemarksValue,
+            }
+          : item
+      )
+    );
+    if (selectedAlumni?.id === id) {
+      setSelectedAlumni({
+        ...selectedAlumni,
+        verification_status: nextStatus,
+        admin_remarks: nextRemarksValue,
+        remarks: nextRemarksValue,
+      });
+    }
+
+    try {
+      const result = await Fetch_to("/services/supabase/alumni_profiles/update", {
+        id,
+        verification_status: nextStatus,
+        admin_remarks: nextRemarksValue,
+      });
+
+      if (result.success) {
+        setToast({
+          message: `Profile marked as ${VERIFICATION_STATUS_META[nextStatus].label}`,
+          type: "success",
+        });
+        setTimeout(() => setToast(null), 3000);
+      } else {
+        setAlumni(prevAlumni);
+        setSelectedAlumni(prevSelected);
+        setToast({
+          message: `Failed to update status: ${result.message}`,
+          type: "error",
+        });
+        setTimeout(() => setToast(null), 3000);
+      }
+    } catch (error) {
+      setAlumni(prevAlumni);
+      setSelectedAlumni(prevSelected);
+      setToast({
+        message: `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+        type: "error",
+      });
+      setTimeout(() => setToast(null), 3000);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const openConfirmModal = (
     action: "delete" | "graduate",
@@ -357,23 +522,47 @@ export default function AdminAlumni() {
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Alumni</p>
           <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Alumni Profiles</h1>
-          <p className="mt-1 text-sm text-slate-600">Manage alumni profiles — mark graduates, import from CSV, and view details.</p>
+          <p className="mt-1 text-sm text-slate-600">Review and verify alumni profiles, mark graduates, and import from CSV.</p>
         </div>
 
         {/* Stats + Actions */}
         <Reveal>
         <div className="mb-6 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/30 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded-xl bg-blue-50 px-4 py-3 text-center">
                 <p className="text-2xl font-bold text-blue-800 tabular-nums">{alumni.length}</p>
                 <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">
-                  Total Alumni
+                  Total
+                </p>
+              </div>
+              <div className="rounded-xl bg-amber-50 px-4 py-3 text-center">
+                <p className="text-2xl font-bold text-amber-800 tabular-nums">{totals.pending_verification}</p>
+                <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold">
+                  Pending
                 </p>
               </div>
               <div className="rounded-xl bg-emerald-50 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-emerald-800 tabular-nums">{totals.graduates}</p>
+                <p className="text-2xl font-bold text-emerald-800 tabular-nums">{totals.verified}</p>
                 <p className="text-xs uppercase tracking-wide text-emerald-700 font-semibold">
+                  Verified
+                </p>
+              </div>
+              <div className="rounded-xl bg-orange-50 px-4 py-3 text-center">
+                <p className="text-2xl font-bold text-orange-800 tabular-nums">{totals.needs_revision}</p>
+                <p className="text-xs uppercase tracking-wide text-orange-700 font-semibold">
+                  Revision
+                </p>
+              </div>
+              <div className="rounded-xl bg-red-50 px-4 py-3 text-center">
+                <p className="text-2xl font-bold text-red-800 tabular-nums">{totals.rejected}</p>
+                <p className="text-xs uppercase tracking-wide text-red-700 font-semibold">
+                  Rejected
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-100 px-4 py-3 text-center">
+                <p className="text-2xl font-bold text-slate-800 tabular-nums">{totals.graduates}</p>
+                <p className="text-xs uppercase tracking-wide text-slate-700 font-semibold">
                   Graduates
                 </p>
               </div>
@@ -424,37 +613,73 @@ export default function AdminAlumni() {
               className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
             />
           </div>
-          <LayoutGroup id="admin-alumni-filter">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Graduate filter">
-              {(["all", "graduate", "non-graduate"] as const).map((f) => {
-                const isActive = graduateFilter === f;
-                return (
-                  <button
-                    key={f}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setGraduateFilter(f)}
-                    className={`relative inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                      isActive
-                        ? "text-white"
-                        : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="admin-alumni-filter-pill"
-                        transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 450, damping: 34 }}
-                        className="absolute inset-0 rounded-full bg-blue-600"
-                      />
-                    )}
-                    <span className="relative z-10">
-                      {f === "all" ? "All" : f === "graduate" ? "Graduates" : "Non-Graduates"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <LayoutGroup id="admin-alumni-status-filter">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Verification status filter">
+                {(["all", ...VERIFICATION_STATUSES] as const).map((statusKey) => {
+                  const isActive = statusFilter === statusKey;
+                  const label =
+                    statusKey === "all"
+                      ? "All Statuses"
+                      : VERIFICATION_STATUS_META[statusKey].label;
+                  return (
+                    <button
+                      key={statusKey}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setStatusFilter(statusKey)}
+                      className={`relative inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        isActive
+                          ? "text-white"
+                          : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="admin-alumni-status-pill"
+                          transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 450, damping: 34 }}
+                          className="absolute inset-0 rounded-full bg-indigo-600"
+                        />
+                      )}
+                      <span className="relative z-10">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+
+            <LayoutGroup id="admin-alumni-filter">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Graduate filter">
+                {(["all", "graduate", "non-graduate"] as const).map((f) => {
+                  const isActive = graduateFilter === f;
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setGraduateFilter(f)}
+                      className={`relative inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        isActive
+                          ? "text-white"
+                          : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="admin-alumni-filter-pill"
+                          transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 450, damping: 34 }}
+                          className="absolute inset-0 rounded-full bg-blue-600"
+                        />
+                      )}
+                      <span className="relative z-10">
+                        {f === "all" ? "All" : f === "graduate" ? "Graduates" : "Non-Graduates"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          </div>
         </search>
 
         {fetching ? (
@@ -506,7 +731,10 @@ export default function AdminAlumni() {
                       <p className="truncate font-semibold text-slate-900">{item.full_name}</p>
                       <p className="mt-1 break-all text-sm text-slate-500">{item.email}</p>
                     </div>
-                    <GraduateBadge isGraduate={item.is_graduate} />
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <VerificationStatusBadge status={item.verification_status} />
+                      <GraduateBadge isGraduate={item.is_graduate} />
+                    </div>
                   </div>
 
                   <div className="mt-4 grid gap-3 text-sm text-slate-700">
@@ -529,7 +757,7 @@ export default function AdminAlumni() {
                   <div className="mt-4">
                     <AlumniActions
                       item={item}
-                      onView={() => setSelectedAlumni(item)}
+                      onView={() => openReviewModal(item)}
                       onDelete={() => openConfirmModal("delete", item.id, item.full_name)}
                       onToggleGraduate={() => openConfirmModal("graduate", item.id, item.full_name, !!item.is_graduate)}
                       loading={updatingId === item.id}
@@ -583,12 +811,15 @@ export default function AdminAlumni() {
                           {formatDate(item.created_at)}
                         </td>
                         <td className="px-6 py-5">
-                          <GraduateBadge isGraduate={item.is_graduate} />
+                          <div className="flex flex-col items-start gap-1.5">
+                            <VerificationStatusBadge status={item.verification_status} />
+                            <GraduateBadge isGraduate={item.is_graduate} />
+                          </div>
                         </td>
                         <td className="px-6 py-5">
                           <AlumniActions
                             item={item}
-                            onView={() => setSelectedAlumni(item)}
+                            onView={() => openReviewModal(item)}
                             onDelete={() => openConfirmModal("delete", item.id, item.full_name)}
                             onToggleGraduate={() => openConfirmModal("graduate", item.id, item.full_name, !!item.is_graduate)}
                             loading={updatingId === item.id}
@@ -623,25 +854,50 @@ export default function AdminAlumni() {
           labelledBy="admin-alumni-detail-title"
           className="h-dvh sm:h-[92dvh] flex flex-col"
         >
-          {selectedAlumni && (
+          {selectedAlumni && (() => {
+            const privacy = mergePrivacySettings(selectedAlumni.privacy_settings);
+            const isPriv = (field: string) => privacy[field] === "private";
+            const dob = selectedAlumni.date_of_birth || selectedAlumni.birthday;
+            return (
             <div className="flex flex-col h-full bg-white">
-              <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4 bg-white shrink-0">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
-                    Alumni Details
-                  </p>
-                  <h2 id="admin-alumni-detail-title" className="mt-1 text-2xl font-bold text-slate-900">
-                    {selectedAlumni.full_name}
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {selectedAlumni.email}
-                  </p>
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4 bg-white shrink-0">
+                <div className="flex items-center gap-4 min-w-0">
+                  {selectedAlumni.profile_picture ? (
+                    <Image
+                      src={selectedAlumni.profile_picture}
+                      alt={selectedAlumni.full_name}
+                      width={56}
+                      height={56}
+                      className="h-14 w-14 rounded-2xl object-cover ring-1 ring-slate-200 shrink-0"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-lg font-bold text-blue-700">
+                      {selectedAlumni.full_name?.charAt(0)?.toUpperCase() || "A"}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
+                        Alumni Profile Review
+                      </p>
+                      <VerificationStatusBadge status={selectedAlumni.verification_status} />
+                      <GraduateBadge isGraduate={selectedAlumni.is_graduate} />
+                    </div>
+                    <h2 id="admin-alumni-detail-title" className="mt-1 truncate text-2xl font-bold text-slate-900">
+                      {selectedAlumni.full_name}
+                    </h2>
+                    <p className="mt-0.5 truncate text-sm text-slate-600">
+                      {selectedAlumni.username ? `@${selectedAlumni.username} · ` : ""}
+                      {selectedAlumni.email}
+                    </p>
+                  </div>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setSelectedAlumni(null)}
-                  className="icon-hit-target rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  className="icon-hit-target rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 shrink-0"
                   aria-label="Close details"
                 >
                   <FiX aria-hidden="true" />
@@ -656,85 +912,182 @@ export default function AdminAlumni() {
                         Personal Information
                       </h3>
                       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                        <Detail label="Full Name" value={selectedAlumni.full_name} />
-                        <Detail label="Nickname" value={selectedAlumni.nickname} />
-                        <Detail label="Birthday" value={selectedAlumni.birthday} />
-                        <Detail label="Academic Year" value={selectedAlumni.graduation_year} />
+                        <Detail label="Full Name" value={selectedAlumni.full_name} isPrivate={isPriv("full_name")} />
+                        <Detail label="Username" value={selectedAlumni.username} isPrivate={isPriv("username")} />
+                        <Detail label="First Name" value={selectedAlumni.first_name} isPrivate={isPriv("first_name")} />
+                        <Detail label="Middle Name" value={selectedAlumni.middle_name} isPrivate={isPriv("middle_name")} />
+                        <Detail label="Last Name" value={selectedAlumni.last_name} isPrivate={isPriv("last_name")} />
+                        <Detail label="Email" value={selectedAlumni.email} isPrivate={isPriv("email")} />
+                        <Detail label="Contact Number" value={selectedAlumni.contact_number} isPrivate={isPriv("contact_number")} />
+                        <Detail label="Date of Birth" value={dob} isPrivate={isPriv("date_of_birth")} />
+                        <Detail label="Sex" value={selectedAlumni.sex} isPrivate={isPriv("sex")} />
+                        <Detail label="Location" value={selectedAlumni.location} isPrivate={isPriv("location")} />
+                        {selectedAlumni.nickname && (
+                          <Detail label="Nickname" value={selectedAlumni.nickname} />
+                        )}
                       </div>
                     </section>
 
-                    {selectedAlumni.educational_attainments && selectedAlumni.educational_attainments.length > 0 && (
-                      <section className="rounded-2xl bg-slate-50 p-5">
+                    <section className="rounded-2xl bg-slate-50 p-5">
+                      <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                          Educational Attainment
+                          Academic Information
                         </h3>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {selectedAlumni.educational_attainments.map((item) => (
-                            <span
-                              key={item}
-                              className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-800"
-                            >
-                              {item}
-                            </span>
-                          ))}
+                        <PrivacyTag isPrivate={isPriv("programs")} />
+                      </div>
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <Detail label="Graduation Year" value={selectedAlumni.graduation_year} isPrivate={isPriv("graduation_year")} />
+                        <Detail label="Academic Awards" value={selectedAlumni.academic_awards} isPrivate={isPriv("academic_awards")} />
+                      </div>
+                      {selectedAlumni.programs && selectedAlumni.programs.length > 0 && (
+                        <div className="mt-4">
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Programs</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {selectedAlumni.programs.map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-800"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </section>
-                    )}
-
-                    {selectedAlumni.programs && selectedAlumni.programs.length > 0 && (
-                      <section className="rounded-2xl bg-slate-50 p-5">
-                        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                          Program Information
-                        </h3>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {selectedAlumni.programs.map((item) => (
-                            <span
-                              key={item}
-                              className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-800"
-                            >
-                              {item}
-                            </span>
-                          ))}
+                      )}
+                      {selectedAlumni.educational_attainments && selectedAlumni.educational_attainments.length > 0 && (
+                        <div className="mt-4">
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Educational Attainment</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {selectedAlumni.educational_attainments.map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-800"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </section>
-                    )}
+                      )}
+                    </section>
                   </div>
 
                   <div className="space-y-6">
-                    {selectedAlumni.work_experiences && selectedAlumni.work_experiences.length > 0 && (
-                      <section className="rounded-2xl bg-slate-50 p-5">
+                    <section className="rounded-2xl bg-slate-50 p-5">
+                      <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                          Work Experience
+                          Employment Information
                         </h3>
-                        <div className="mt-4 space-y-3">
-                          {selectedAlumni.work_experiences.map((work, idx) => (
-                            <div key={idx}>
-                              <Detail label="Company Name" value={work.companyName} />
-                              <Detail label="Role/Position" value={work.roleOrReason} />
-                              <Detail label="Years" value={work.workYear} />
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    )}
+                        <PrivacyTag isPrivate={isPriv("work_experiences")} />
+                      </div>
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <Detail label="Current Position" value={selectedAlumni.current_position} isPrivate={isPriv("current_position")} />
+                        <Detail label="Company Name" value={selectedAlumni.company_name} isPrivate={isPriv("company_name")} />
+                        <Detail label="Industry Category" value={selectedAlumni.industry_category} isPrivate={isPriv("industry_category")} />
+                      </div>
 
-                    {selectedAlumni.certificates && selectedAlumni.certificates.length > 0 && (
-                      <section className="rounded-2xl bg-slate-50 p-5">
-                        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                          Certificates &amp; Licenses
-                        </h3>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {selectedAlumni.certificates.map((item) => (
-                            <span
-                              key={item}
-                              className="rounded-full bg-purple-100 px-3 py-1 text-sm font-medium text-purple-800"
-                            >
-                              {item}
-                            </span>
-                          ))}
+                      {selectedAlumni.work_experiences && selectedAlumni.work_experiences.length > 0 && (
+                        <div className="mt-5 border-t border-slate-200 pt-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Employment History
+                          </p>
+                          <div className="mt-3 space-y-3">
+                            {selectedAlumni.work_experiences.map((work, idx) => {
+                              const company = work.company_name || work.companyName || "N/A";
+                              const role = work.job_position || work.roleOrReason || "N/A";
+                              const period = work.start_date
+                                ? `${work.start_date} – ${work.end_date || "Present"}`
+                                : work.workYear || "N/A";
+                              return (
+                                <div key={idx} className="rounded-xl border border-slate-200 bg-white p-3.5">
+                                  <p className="font-semibold text-slate-900 text-sm">{role}</p>
+                                  <p className="text-sm text-slate-700">{company}</p>
+                                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                                    <span>{period}</span>
+                                    {work.industry_category && <span>· {work.industry_category}</span>}
+                                  </div>
+                                  {work.description && (
+                                    <p className="mt-2 text-xs text-slate-600 leading-relaxed">{work.description}</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </section>
-                    )}
+                      )}
+                    </section>
+
+                    <section className="rounded-2xl bg-slate-50 p-5">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+                        Professional Information
+                      </h3>
+
+                      {selectedAlumni.skills && selectedAlumni.skills.length > 0 && (
+                        <div className="mt-4">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs uppercase tracking-wide text-slate-500">Skills</p>
+                            <PrivacyTag isPrivate={isPriv("skills")} />
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {selectedAlumni.skills.map((skill) => (
+                              <span
+                                key={skill}
+                                className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedAlumni.certificates && selectedAlumni.certificates.length > 0 && (
+                        <div className="mt-4">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs uppercase tracking-wide text-slate-500">Certifications &amp; Trainings</p>
+                            <PrivacyTag isPrivate={isPriv("certificates")} />
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {selectedAlumni.certificates.map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-full bg-purple-100 px-3 py-1 text-xs font-medium text-purple-800"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedAlumni.about_me && (
+                        <div className="mt-4">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs uppercase tracking-wide text-slate-500">About Me</p>
+                            <PrivacyTag isPrivate={isPriv("about_me")} />
+                          </div>
+                          <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">{selectedAlumni.about_me}</p>
+                        </div>
+                      )}
+
+                      {selectedAlumni.linkedin_url && (
+                        <div className="mt-4">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs uppercase tracking-wide text-slate-500">LinkedIn / Portfolio</p>
+                            <PrivacyTag isPrivate={isPriv("linkedin_url")} />
+                          </div>
+                          <a
+                            href={selectedAlumni.linkedin_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline break-all"
+                          >
+                            {selectedAlumni.linkedin_url}
+                            <FiExternalLink size={14} aria-hidden="true" />
+                          </a>
+                        </div>
+                      )}
+                    </section>
                   </div>
                 </div>
 
@@ -764,16 +1117,70 @@ export default function AdminAlumni() {
                     </div>
                   </div>
                 )}
+
+                {/* Verification Review Controls */}
+                <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-6">
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-800">
+                    Admin Verification Decision
+                  </h3>
+                  <div className="mt-3">
+                    <label htmlFor="admin-alumni-remarks" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Admin Remarks (required when requesting revisions, optional otherwise)
+                    </label>
+                    <textarea
+                      id="admin-alumni-remarks"
+                      rows={3}
+                      value={adminRemarks}
+                      onChange={(e) => {
+                        setAdminRemarks(e.target.value);
+                        if (remarksError) setRemarksError("");
+                      }}
+                      placeholder="Provide feedback or reasons for revision/rejection..."
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                    />
+                    {remarksError && (
+                      <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                        {remarksError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => updateVerificationStatus(selectedAlumni.id, "verified")}
+                      disabled={updatingId === selectedAlumni.id}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      <FiCheck aria-hidden="true" />
+                      Approve (Verified)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateVerificationStatus(selectedAlumni.id, "needs_revision")}
+                      disabled={updatingId === selectedAlumni.id}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60"
+                    >
+                      <FiAlertTriangle aria-hidden="true" />
+                      Request Revisions
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateVerificationStatus(selectedAlumni.id, "rejected")}
+                      disabled={updatingId === selectedAlumni.id}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                    >
+                      <FiSlash aria-hidden="true" />
+                      Reject
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div className="border-t border-slate-200 px-6 py-4 safe-bottom shrink-0 bg-white sm:flex sm:items-center sm:justify-between">
-                <div className="mb-4 sm:mb-0 space-y-1">
-                  <p className="text-sm text-slate-700">
-                    Visibility: <span className="font-semibold capitalize">{selectedAlumni.visibility}</span>
-                  </p>
-                  <p className="text-sm text-slate-700 flex items-center gap-2">
-                    Status: <GraduateBadge isGraduate={selectedAlumni.is_graduate} />
-                  </p>
+                <div className="mb-4 sm:mb-0 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                  <span>Status:</span>
+                  <VerificationStatusBadge status={selectedAlumni.verification_status} />
+                  <GraduateBadge isGraduate={selectedAlumni.is_graduate} />
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -790,7 +1197,7 @@ export default function AdminAlumni() {
                     className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
                       selectedAlumni.is_graduate
                         ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                        : "bg-emerald-600 text-white hover:bg-emerald-700"
+                        : "bg-blue-600 text-white hover:bg-blue-700"
                     }`}
                   >
                     {selectedAlumni.is_graduate ? "Unmark Graduate" : "Mark Graduate"}
@@ -807,7 +1214,8 @@ export default function AdminAlumni() {
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
         </Modal>
       </div>
 
