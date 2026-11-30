@@ -192,7 +192,7 @@ export default function EventsCarousel() {
                   )}
                   {current.body ? (
                     <p className="mt-4 max-w-prose text-sm text-slate-600 line-clamp-3">
-                      {current.body}
+                      {current.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}
                     </p>
                   ) : null}
                   <Link
