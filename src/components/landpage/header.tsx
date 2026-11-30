@@ -54,6 +54,42 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
   >([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!effectiveEmail || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`eteeap-read-notifications-${effectiveEmail.toLowerCase()}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setReadNotificationIds(parsed.map(String));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [effectiveEmail]);
+
+  const markNotificationsRead = (ids: Array<number | string>) => {
+    if (ids.length === 0) return;
+    setReadNotificationIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...ids.map(String)]));
+      if (effectiveEmail && typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            `eteeap-read-notifications-${effectiveEmail.toLowerCase()}`,
+            JSON.stringify(merged.slice(-100))
+          );
+        } catch {
+          // ignore
+        }
+      }
+      return merged;
+    });
+  };
+
+  const unreadCount = notifications.filter(
+    (n) => !readNotificationIds.includes(String(n.id))
+  ).length;
 
   const rightControlsRef = useRef<HTMLDivElement>(null);
 
@@ -238,22 +274,25 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
               <div className="relative inline-block">
                 <button
                   type="button"
-                  aria-label={`Notifications${notifications.length > 0 ? ` (${notifications.length})` : ""}`}
+                  aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
                   aria-expanded={notificationOpen}
                   onClick={() => {
                     const nextOpen = !notificationOpen;
                     setNotificationOpen(nextOpen);
                     setProfileOpen(false);
-                    if (nextOpen && effectiveEmail) {
-                      void fetchNotifications();
+                    if (nextOpen) {
+                      markNotificationsRead(notifications.map((n) => n.id));
+                      if (effectiveEmail) {
+                        void fetchNotifications();
+                      }
                     }
                   }}
                   className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition-colors cursor-pointer"
                 >
                   <FaEnvelope className="text-lg" aria-hidden="true" />
-                  {notifications.length > 0 ? (
+                  {unreadCount > 0 ? (
                     <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-xs">
-                      {notifications.length}
+                      {unreadCount}
                     </span>
                   ) : null}
                 </button>
@@ -302,6 +341,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
                                 key={notification.id}
                                 type="button"
                                 onClick={() => {
+                                  markNotificationsRead([notification.id]);
                                   setNotificationOpen(false);
                                   router.push(href);
                                 }}

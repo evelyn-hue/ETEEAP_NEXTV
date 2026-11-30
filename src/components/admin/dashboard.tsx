@@ -83,6 +83,18 @@ export default function Dashboard() {
 
   const [courseData, setCourseData] = useState<CourseData[]>([]);
   const [enrollmentData, setEnrollmentData] = useState<EnrollmentData[]>([]);
+  const [employmentAnalytics, setEmploymentAnalytics] = useState<{
+    employmentStatus: Array<{ name: string; count: number }>;
+    industryDistribution: Array<{ name: string; count: number }>;
+    businessOwnersByIndustry: Array<{ name: string; count: number }>;
+    totalBusinessOwners: number;
+  }>({
+    employmentStatus: [],
+    industryDistribution: [],
+    businessOwnersByIndustry: [],
+    totalBusinessOwners: 0,
+  });
+  const [analyticsTab, setAnalyticsTab] = useState<"employment" | "industry" | "business">("employment");
   const [activities, setActivities] = useState<Activity[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -95,11 +107,12 @@ export default function Dashboard() {
 
       try {
         const filterPayload = { year: yearFilter || undefined, course: courseFilter || undefined };
-        const [statsRes, courseRes, enrollRes, activityRes] =
+        const [statsRes, courseRes, enrollRes, employmentRes, activityRes] =
           await Promise.all([
             Fetch_to("/services/supabase/dashboard/statistics", filterPayload),
             Fetch_to("/services/supabase/dashboard/course-comparison", filterPayload),
             Fetch_to("/services/supabase/dashboard/enrollment-trend", filterPayload),
+            Fetch_to("/services/supabase/dashboard/employment-analytics", {}),
             Fetch_to("/services/supabase/activity_logs", {
               mode: "list",
               page: 1,
@@ -117,6 +130,11 @@ export default function Dashboard() {
 
         if (enrollRes.success) {
           setEnrollmentData(enrollRes.data?.data || enrollRes.data);
+        }
+
+        if (employmentRes.success) {
+          const payload = employmentRes.data?.data || employmentRes.data;
+          if (payload) setEmploymentAnalytics(payload);
         }
 
         if (activityRes.success) {
@@ -332,6 +350,73 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </div>
           </div>
+          </div>
+        )}
+
+        {/* EMPLOYMENT & INDUSTRY ANALYTICS */}
+        {!loading && (
+          <div className="mb-8 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Insights</p>
+                <h2 className="text-lg font-bold text-slate-900 mt-1">
+                  Applicant Employment &amp; Industry Analytics
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Employment and industry analytics">
+                {[
+                  { id: "employment" as const, label: "Employment Status" },
+                  { id: "industry" as const, label: "Industry Distribution" },
+                  { id: "business" as const, label: `Business Owners (${employmentAnalytics.totalBusinessOwners})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={analyticsTab === tab.id}
+                    onClick={() => setAnalyticsTab(tab.id)}
+                    className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                      analyticsTab === tab.id
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={
+                    analyticsTab === "employment"
+                      ? employmentAnalytics.employmentStatus
+                      : analyticsTab === "industry"
+                        ? employmentAnalytics.industryDistribution
+                        : employmentAnalytics.businessOwnersByIndustry
+                  }
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" tick={false} tickLine={false} height={8} />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar
+                    dataKey="count"
+                    name={
+                      analyticsTab === "employment"
+                        ? "Applicants"
+                        : analyticsTab === "industry"
+                          ? "Applicants in Industry"
+                          : "Business Owners"
+                    }
+                    fill={analyticsTab === "business" ? "#16a34a" : "#2563eb"}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
 

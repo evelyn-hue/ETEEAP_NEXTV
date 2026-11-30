@@ -233,12 +233,12 @@ export default function PublicContent() {
             })}
           </StaggerContainer>
         ) : (
-          <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {filtered.map((post) => (
               <Reveal key={post.id}>
-                <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/40">
+                <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/40 h-full flex flex-col">
                   {post.cover_image ? (
-                    <div className="relative h-56 w-full">
+                    <div className="relative aspect-video w-full bg-slate-100">
                       <Image
                         src={post.cover_image}
                         alt={post.title}

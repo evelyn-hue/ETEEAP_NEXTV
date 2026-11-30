@@ -493,8 +493,17 @@ export default function ApplicationStatus() {
   const daysSinceSubmit = app?.created_at ? Math.floor((Date.now() - new Date(String(app.created_at)).getTime()) / 86400000) : 0;
 
   const canEditDoc = (key: string) => {
-    if (isLocked) return false;
+    if (
+      statusLower === "accepted" ||
+      statusLower === "approve" ||
+      statusLower === "approved" ||
+      statusLower.includes("delete")
+    ) {
+      return false;
+    }
     if (verified[`${key}_verified`]) return false;
+    if (remarks[key]?.remark) return true;
+    if (isLocked) return false;
     if (hasRemarks) return Boolean(remarks[key]?.remark);
     return true;
   };
@@ -880,9 +889,27 @@ export default function ApplicationStatus() {
 
                     {/* Remarks */}
                     {remark && (
-                      <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex gap-2">
-                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <p className="text-xs text-amber-700">{remark}</p>
+                      <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                        <div className="flex gap-2">
+                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <p className="text-xs text-amber-800 font-medium">{remark}</p>
+                        </div>
+                        {canEditDoc(d.key) && (
+                          <div className="pt-2 border-t border-amber-200/70">
+                            <label
+                              htmlFor={`applicant-remark-${d.key}`}
+                              className="block text-[11px] font-semibold text-amber-900 mb-1"
+                            >
+                              Your Note / Revision Remark (optional)
+                            </label>
+                            <input
+                              id={`applicant-remark-${d.key}`}
+                              type="text"
+                              placeholder="Explain your revision or add a note for the admin..."
+                              className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                            />
+                          </div>
+                        )}
                       </div>
                     )}
 
