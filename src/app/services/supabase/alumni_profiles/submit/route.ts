@@ -53,7 +53,19 @@ export async function POST(req: NextRequest) {
     const caller = authResult.user;
     const isCallerAdmin = isAdminUser(caller);
 
-    if (!isCallerAdmin && String(caller.role ?? "").toLowerCase() === "applicant") {
+    let isApplicantOnly = !isCallerAdmin && String(caller.role ?? "").toLowerCase() === "applicant";
+    if (isApplicantOnly) {
+      const { data: authRow } = await supabaseServer
+        .from("auth")
+        .select("user_type")
+        .eq("email", caller.email.toLowerCase())
+        .maybeSingle();
+      if (String((authRow as { user_type?: string } | null)?.user_type ?? "").toLowerCase() === "alumni") {
+        isApplicantOnly = false;
+      }
+    }
+
+    if (isApplicantOnly) {
       return NextResponse.json(
         { success: false, error: "Only alumni accounts can submit an alumni profile" },
         { status: 403 }
