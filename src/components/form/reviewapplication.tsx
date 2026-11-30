@@ -176,9 +176,11 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
 
   // Required documents based on unified rules
   const getRequiredDocuments = () => {
+    const effectiveBusinessOwner =
+      selectedApplication?.isBusinessOwner || draft?.isBusinessOwner || isBusinessOwner;
     return getRequiredDocumentKeys({
       isMarried,
-      isBusinessOwner: isBusinessOwner === "Yes",
+      isBusinessOwner: effectiveBusinessOwner === "Yes",
     });
   };
 

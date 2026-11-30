@@ -354,7 +354,9 @@ export async function PATCH(params: NextRequest) {
     const approvalMap = new Map(approvals.map((entry) => [entry.documentId, entry.status]));
     const civilStatus = await getApplicantCivilStatus(currentRow.email);
     const isMarried = civilStatus.toLowerCase() === "married";
-    const isBusinessOwner = String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes";
+    const isBusinessOwner =
+      String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes" ||
+      Boolean(currentRow.businessRegistration);
 
     const requiredKeys = getRequiredDocumentKeys({ isMarried, isBusinessOwner });
 
