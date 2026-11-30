@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   try {
     let { data: userData, error } = await supabaseServer
       .from("auth")
-      .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, email_verified, user_type, industry, company_name, sex")
+      .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, email_verified, user_type, industry, company_name, sex, is_business_owner")
       .eq("email", verifiedUser.email)
       .maybeSingle();
 

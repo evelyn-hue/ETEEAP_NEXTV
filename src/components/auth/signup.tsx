@@ -23,6 +23,7 @@ type FormState = {
   phone: string;
   sex: string;
   civilStatus: string;
+  isBusinessOwner: "Yes" | "No";
   industry: string;
   companyName: string;
   password: string;
@@ -94,6 +95,7 @@ export default function SignUp() {
     phone: "",
     sex: "",
     civilStatus: "Single",
+    isBusinessOwner: "No",
     industry: "",
     companyName: "",
     password: "",
@@ -106,6 +108,7 @@ export default function SignUp() {
   const [modalType, setModalType] = useState<"terms" | "privacy" | null>(null);
   const [googleOnboardingOpen, setGoogleOnboardingOpen] = useState(false);
   const [googleOnboarding, setGoogleOnboarding] = useState({
+    isBusinessOwner: "No" as "Yes" | "No",
     industry: "",
     companyName: "",
     sex: "",
@@ -235,6 +238,7 @@ export default function SignUp() {
     try {
       const res = await Fetch_to("/services/supabase/auth/complete-onboarding", {
         user_type: "applicant",
+        is_business_owner: googleOnboarding.isBusinessOwner,
         industry: googleOnboarding.industry,
         company_name: googleOnboarding.companyName.trim(),
         sex: googleOnboarding.sex,
@@ -259,6 +263,7 @@ export default function SignUp() {
       password: form.password,
       civil_status: form.civilStatus,
       sex: form.sex,
+      is_business_owner: form.isBusinessOwner,
       industry: form.industry,
       company_name: form.companyName.trim(),
       phone: form.phone,
@@ -431,6 +436,21 @@ export default function SignUp() {
               </div>
 
               <div className="mb-4">
+                <label htmlFor="signup-isBusinessOwner" className="block text-sm font-medium text-slate-800 mb-1.5">
+                  Are you a Business Owner?
+                </label>
+                <select
+                  id="signup-isBusinessOwner"
+                  value={form.isBusinessOwner}
+                  onChange={(e) => handleChange("isBusinessOwner", e.target.value)}
+                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none transition"
+                >
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+
+              <div className="mb-4">
                 <label htmlFor="signup-industry" className="block text-sm font-medium text-slate-800 mb-1.5">
                   Industry
                 </label>
@@ -456,9 +476,9 @@ export default function SignUp() {
 
               <Input
                 id="signup-companyName"
-                label="Company Name"
+                label={form.isBusinessOwner === "Yes" ? "Business Name" : "Company / Business Name"}
                 icon={<FaUser />}
-                placeholder="Company Name (or N/A)"
+                placeholder={form.isBusinessOwner === "Yes" ? "Business Name" : "Company / Business Name (or N/A)"}
                 autoComplete="organization"
                 value={form.companyName}
                 onChange={(v) => handleChange("companyName", v)}
@@ -774,6 +794,26 @@ export default function SignUp() {
                     {SEX_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
+                  </select>
+                </div>
+
+                <div className="mb-4">
+                  <label htmlFor="google-isBusinessOwner" className="block text-sm font-medium text-slate-800 mb-1.5">
+                    Are you a Business Owner?
+                  </label>
+                  <select
+                    id="google-isBusinessOwner"
+                    value={googleOnboarding.isBusinessOwner}
+                    onChange={(e) =>
+                      setGoogleOnboarding((p) => ({
+                        ...p,
+                        isBusinessOwner: e.target.value === "Yes" ? "Yes" : "No",
+                      }))
+                    }
+                    className="w-full min-h-11 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none"
+                  >
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
                   </select>
                 </div>
 

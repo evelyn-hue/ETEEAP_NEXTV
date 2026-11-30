@@ -20,12 +20,14 @@ export async function POST(req: NextRequest) {
         industry,
         company_name,
         sex,
+        is_business_owner,
     } = await req.json();
 
     if (!email) return NextResponse.json({ success: false, error: "Email Not Exist" }, { status: 404 });
 
     const cleanEmail = email.trim().toLowerCase();
     const normalizedUserType = String(user_type || "").toLowerCase() === "alumni" ? "alumni" : "applicant";
+    const normalizedBusinessOwner = String(is_business_owner || "").toLowerCase() === "yes" ? "Yes" : "No";
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -43,6 +45,7 @@ export async function POST(req: NextRequest) {
             industry: industry ? String(industry).trim() : null,
             company_name: company_name ? String(company_name).trim() : null,
             sex: sex ? String(sex).trim() : null,
+            is_business_owner: normalizedBusinessOwner,
         };
 
         // Try with email_verified + extended profile fields, fall back gracefully if columns don't exist

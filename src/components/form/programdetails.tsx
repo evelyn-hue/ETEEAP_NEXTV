@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { ChangeEvent, useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Reveal from "@/components/shared/Reveal";
 import SectionHeading from "@/components/shared/SectionHeading";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
 import Modal from "@/components/shared/Modal";
 import { getObjectWithFallback, setObjectWithFallback } from "@/utilities/idb";
+import Fetch_to from "@/utilities/Fetch_to";
 import {
   ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
@@ -212,6 +213,41 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
     })();
   }, [programName]);
 
+  const [signupIndustry, setSignupIndustry] = useState("");
+  const [signupCompanyName, setSignupCompanyName] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        let res = await Fetch_to("/services/jwt/verify", {});
+        if (!res.success && typeof window !== "undefined") {
+          const token = localStorage.getItem("authToken") || sessionStorage.getItem("authToken");
+          if (token) {
+            res = await Fetch_to("/services/jwt/verify", {}, { Authorization: `Bearer ${token}` });
+          }
+        }
+        const userRecord = res.success ? res.data?.message?.final_data?.data?.[0] : null;
+        if (active && userRecord) {
+          if (userRecord.is_business_owner === "Yes" || userRecord.is_business_owner === "No") {
+            setIsBus(userRecord.is_business_owner);
+          }
+          if (typeof userRecord.industry === "string") {
+            setSignupIndustry(userRecord.industry);
+          }
+          if (typeof userRecord.company_name === "string") {
+            setSignupCompanyName(userRecord.company_name);
+          }
+        }
+      } catch {
+        // non-critical
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (isBus === "Yes") {
       setIsBusStatus(true);
@@ -306,11 +342,20 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
   const documentFields = ALL_DOCUMENTS.map((doc) => {
     const isDocMarried = doc.key === "marriageCertificate";
     const isDocBusiness = doc.key === "businessRegistration";
-    const show = isDocMarried ? statusMarital : isDocBusiness ? isBusStatus : true;
-    const isRequired = isDocumentRequired(doc.key, {
-      isMarried: statusMarital,
-      isBusinessOwner: isBusStatus,
-    });
+    const isDocEmployment = doc.key === "employmentCertificate";
+    const show = isDocMarried
+      ? statusMarital
+      : isDocBusiness
+        ? isBusStatus
+        : isDocEmployment
+          ? !isBusStatus
+          : true;
+    const isRequired = isDocEmployment
+      ? !isBusStatus
+      : isDocumentRequired(doc.key, {
+          isMarried: statusMarital,
+          isBusinessOwner: isBusStatus,
+        });
     return {
       id: doc.key,
       label: doc.label,
@@ -339,48 +384,30 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
       </p>
 
       <form ref={formRef} onSubmit={(event) => { event.preventDefault(); saveDraft(); }} className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-6 space-y-6">
-        <div className="space-y-4">
-          <div>
-            <label className="font-semibold text-slate-900 block" htmlFor="isBusinessOwner">
-              Business Owner? *
-            </label>
-            <select
-              id="isBusinessOwner"
-              name="isBusinessOwner"
-              className="w-full min-h-11 border border-slate-300 bg-white text-slate-900 rounded-xl px-4 py-2.5 mt-1 cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition"
-              value={isBus}
-              onChange={(e) => {
-                setIsBus(e.target.value);
-              }}
-            >
-              <option value="No">No</option>
-              <option value="Yes">Yes</option>
-            </select>
-          </div>
+        <input type="hidden" name="isBusinessOwner" value={isBus} />
+        <input type="hidden" name="businessName" value={signupCompanyName} />
+        <input type="hidden" name="industryCategory" value={signupIndustry} />
 
-          <AnimatePresence>
-            {isBusStatus ? (
-              <motion.div
-                initial={reduced ? undefined : { opacity: 0, height: 0 }}
-                animate={reduced ? undefined : { opacity: 1, height: "auto" }}
-                exit={reduced ? undefined : { opacity: 0, height: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden"
-              >
-                <label htmlFor="businessName" className="block text-sm font-semibold text-slate-800 mb-1">
-                  Business Name
-                </label>
-                <input
-                  id="businessName"
-                  type="text"
-                  name="businessName"
-                  autoComplete="organization"
-                  placeholder="Enter your business name"
-                  className="w-full min-h-11 border border-slate-300 bg-white text-slate-900 placeholder:text-slate-500 rounded-xl px-4 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition"
-                />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            Employment / Business Details (from Sign Up)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div>
+              <span className="text-slate-500 block text-xs">Business Owner</span>
+              <span className="font-semibold text-slate-900">{isBus}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-xs">Industry</span>
+              <span className="font-semibold text-slate-900">{signupIndustry || "Not set"}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-xs">
+                {isBusStatus ? "Business Name" : "Company / Business Name"}
+              </span>
+              <span className="font-semibold text-slate-900">{signupCompanyName || "Not set"}</span>
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 mb-4">
@@ -398,8 +425,8 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                 <li>Before uploading documents, rename them so the admin can review them properly.</li>
                 {statusMarital && <li>Marriage certificate required (you are married)</li>}
                 {!statusMarital && <li>Marriage certificate NOT required (you are not married)</li>}
-                {isBusStatus && <li>Business registration required (you are a business owner)</li>}
-                {!isBusStatus && <li>Business registration NOT required (you are not a business owner)</li>}
+                {isBusStatus && <li>Business registration required &amp; Certificate of Employment hidden (you are a business owner)</li>}
+                {!isBusStatus && <li>Certificate of Employment required &amp; Business registration hidden (you are not a business owner)</li>}
               </ul>
             </div>
           </Reveal>

@@ -29,10 +29,11 @@ export default function SignIn() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingData, setOnboardingData] = useState<{
     userType: "applicant" | "alumni";
+    isBusinessOwner: "Yes" | "No";
     industry: string;
     companyName: string;
     sex: string;
-  }>({ userType: "applicant", industry: "", companyName: "", sex: "" });
+  }>({ userType: "applicant", isBusinessOwner: "No", industry: "", companyName: "", sex: "" });
   const [onboardingError, setOnboardingError] = useState("");
   const [savingOnboarding, setSavingOnboarding] = useState(false);
 
@@ -76,6 +77,7 @@ export default function SignIn() {
     try {
       const res = await Fetch_to("/services/supabase/auth/complete-onboarding", {
         user_type: onboardingData.userType,
+        is_business_owner: onboardingData.isBusinessOwner,
         industry: onboardingData.industry,
         company_name: onboardingData.companyName.trim(),
         sex: onboardingData.sex,
@@ -368,6 +370,26 @@ export default function SignIn() {
                   {SEX_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
+                </select>
+              </div>
+
+              <div className="mb-4">
+                <label htmlFor="signin-google-isBusinessOwner" className="block text-sm font-medium text-slate-800 mb-1.5">
+                  Are you a Business Owner?
+                </label>
+                <select
+                  id="signin-google-isBusinessOwner"
+                  value={onboardingData.isBusinessOwner}
+                  onChange={(e) =>
+                    setOnboardingData((p) => ({
+                      ...p,
+                      isBusinessOwner: e.target.value === "Yes" ? "Yes" : "No",
+                    }))
+                  }
+                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none"
+                >
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
                 </select>
               </div>
 

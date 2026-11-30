@@ -40,6 +40,10 @@ ALTER TABLE auth ADD COLUMN IF NOT EXISTS user_type text DEFAULT 'applicant';
 ALTER TABLE auth ADD COLUMN IF NOT EXISTS industry text;
 ALTER TABLE auth ADD COLUMN IF NOT EXISTS company_name text;
 ALTER TABLE auth ADD COLUMN IF NOT EXISTS sex text;
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS is_business_owner text DEFAULT 'No';
+
+-- Form industry category column
+ALTER TABLE form ADD COLUMN IF NOT EXISTS industry_category text;
 
 -- Alumni LinkedIn-style profile fields, per-field privacy, & 4-state verification
 ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS username text;

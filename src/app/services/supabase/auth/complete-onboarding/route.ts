@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireAuth(req);
     if (!auth.ok) return auth.response;
 
-    const { user_type, industry, company_name, sex } = await req.json();
+    const { user_type, industry, company_name, sex, is_business_owner } = await req.json();
     const cleanEmail = auth.user.email.trim().toLowerCase();
 
     const updatePayload: Record<string, unknown> = {};
@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
     }
     if (typeof sex === "string" && sex.trim()) {
       updatePayload.sex = sex.trim();
+    }
+    if (typeof is_business_owner === "string" && (is_business_owner === "Yes" || is_business_owner === "No")) {
+      updatePayload.is_business_owner = is_business_owner;
     }
 
     if (Object.keys(updatePayload).length > 0) {
