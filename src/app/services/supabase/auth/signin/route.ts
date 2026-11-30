@@ -16,15 +16,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data, error } = await supabaseServer
+    let { data, error } = await supabaseServer
       .from("auth")
-      .select("id, email, password, phone, civil_status, fullName, profilePicture, applicant_status, email_verified")
+      .select("id, email, password, phone, civil_status, fullName, profilePicture, applicant_status, email_verified, user_type")
       .eq("email", email)
       .maybeSingle();
+
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+      ({ data, error } = await supabaseServer
+        .from("auth")
+        .select("id, email, password, phone, civil_status, fullName, profilePicture, applicant_status, email_verified")
+        .eq("email", email)
+        .maybeSingle());
+    }
 
     if (error || !data) {
       return NextResponse.json(
         { success: false, message: "Invalid email or password" },
+        { status: 401 }
+      );
+    }
+
+    if (!data.password) {
+      return NextResponse.json(
+        { success: false, message: "This account uses Google Sign-In. Please click Continue with Google." },
         { status: 401 }
       );
     }
@@ -53,7 +68,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const role = isAdmin ? "admin" : "applicant";
+    const userRecord = data as Record<string, unknown>;
+    const dbUserType = typeof userRecord.user_type === "string" ? userRecord.user_type.toLowerCase() : "";
+    const role = isAdmin ? "admin" : dbUserType === "alumni" ? "alumni" : "applicant";
     const userPayload = {
       id: data.id,
       email: data.email,

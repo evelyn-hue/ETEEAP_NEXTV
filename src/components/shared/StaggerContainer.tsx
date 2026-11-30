@@ -8,11 +8,14 @@ const containerVariants: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
+    transition: { staggerChildren: 0.055, delayChildren: 0.04 },
   },
 };
 
-export default function StaggerContainer({ children, className = "" }: StaggerContainerProps) {
+export default function StaggerContainer({
+  children,
+  className = "",
+}: StaggerContainerProps) {
   const reduced = useReducedMotion();
 
   if (reduced) return <div className={className}>{children}</div>;
@@ -23,7 +26,7 @@ export default function StaggerContainer({ children, className = "" }: StaggerCo
       variants={containerVariants}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, margin: "-40px" }}
     >
       {children}
     </motion.div>

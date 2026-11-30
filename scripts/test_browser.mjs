@@ -253,7 +253,7 @@ async function runBrowserE2E() {
 
     // Click confirm inside modal
     log("Browser Click", "INFO", "Clicking 'Submit' inside confirmation dialog...");
-    const confirmSubmitBtn = await page.waitForSelector('div.fixed button:has-text("Submit")', { timeout: 5000 });
+    const confirmSubmitBtn = await page.waitForSelector('dialog[open] button:has-text("Submit")', { timeout: 5000 });
     await confirmSubmitBtn.click();
 
     // ──────────────────────────────────────────────

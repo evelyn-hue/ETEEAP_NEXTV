@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { ChangeEvent, useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Reveal from "@/components/shared/Reveal";
 import SectionHeading from "@/components/shared/SectionHeading";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
+import Modal from "@/components/shared/Modal";
 import { getObjectWithFallback, setObjectWithFallback } from "@/utilities/idb";
+import Fetch_to from "@/utilities/Fetch_to";
 import {
   ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
@@ -47,7 +49,7 @@ function sizeBadge(size: number) {
   const isBig = size > MAX_FILE_SIZE;
   return (
     <span
-      className={`ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+      className={`ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
         isBig ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
       }`}
     >
@@ -211,6 +213,41 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
     })();
   }, [programName]);
 
+  const [signupIndustry, setSignupIndustry] = useState("");
+  const [signupCompanyName, setSignupCompanyName] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        let res = await Fetch_to("/services/jwt/verify", {});
+        if (!res.success && typeof window !== "undefined") {
+          const token = localStorage.getItem("authToken") || sessionStorage.getItem("authToken");
+          if (token) {
+            res = await Fetch_to("/services/jwt/verify", {}, { Authorization: `Bearer ${token}` });
+          }
+        }
+        const userRecord = res.success ? res.data?.message?.final_data?.data?.[0] : null;
+        if (active && userRecord) {
+          if (userRecord.is_business_owner === "Yes" || userRecord.is_business_owner === "No") {
+            setIsBus(userRecord.is_business_owner);
+          }
+          if (typeof userRecord.industry === "string") {
+            setSignupIndustry(userRecord.industry);
+          }
+          if (typeof userRecord.company_name === "string") {
+            setSignupCompanyName(userRecord.company_name);
+          }
+        }
+      } catch {
+        // non-critical
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (isBus === "Yes") {
       setIsBusStatus(true);
@@ -305,11 +342,20 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
   const documentFields = ALL_DOCUMENTS.map((doc) => {
     const isDocMarried = doc.key === "marriageCertificate";
     const isDocBusiness = doc.key === "businessRegistration";
-    const show = isDocMarried ? statusMarital : isDocBusiness ? isBusStatus : true;
-    const isRequired = isDocumentRequired(doc.key, {
-      isMarried: statusMarital,
-      isBusinessOwner: isBusStatus,
-    });
+    const isDocEmployment = doc.key === "employmentCertificate";
+    const show = isDocMarried
+      ? statusMarital
+      : isDocBusiness
+        ? isBusStatus
+        : isDocEmployment
+          ? !isBusStatus
+          : true;
+    const isRequired = isDocEmployment
+      ? !isBusStatus
+      : isDocumentRequired(doc.key, {
+          isMarried: statusMarital,
+          isBusinessOwner: isBusStatus,
+        });
     return {
       id: doc.key,
       label: doc.label,
@@ -323,48 +369,45 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
   });
 
   return (
-    <main className="max-w-5xl mx-auto px-6 py-20 mt-10">
+    <div className="max-w-5xl mx-auto px-6 py-20 mt-10">
       <Link
         href="/courses"
-        className="inline-block mb-8 px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700"
+        className="inline-flex min-h-11 items-center mb-8 px-4 py-2 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
       >
         Back to Programs
       </Link>
 
       <SectionEyebrow className="text-center">Application</SectionEyebrow>
       <SectionHeading>Apply for {programName}</SectionHeading>
-      <p className="text-center text-sm text-gray-600 mb-6">
+      <p className="text-center text-sm text-slate-600 mb-6">
         Applicant: {applicantName || "Unnamed user"}
       </p>
 
-      <form ref={formRef} onSubmit={(event) => { event.preventDefault(); saveDraft(); }} className="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/30 p-6 space-y-6">
-        <div className="space-y-4">
-          <div>
-            <label className="font-semibold" htmlFor="isBusinessOwner">
-              Business Owner? *
-            </label>
-            <select
-              id="isBusinessOwner"
-              name="isBusinessOwner"
-              className="w-full border rounded-md px-4 py-2 mt-1 cursor-pointer"
-              value={isBus}
-              onChange={(e) => {
-                setIsBus(e.target.value);
-              }}
-            >
-              <option value="No">No</option>
-              <option value="Yes">Yes</option>
-            </select>
-          </div>
+      <form ref={formRef} onSubmit={(event) => { event.preventDefault(); saveDraft(); }} className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-6 space-y-6">
+        <input type="hidden" name="isBusinessOwner" value={isBus} />
+        <input type="hidden" name="businessName" value={signupCompanyName} />
+        <input type="hidden" name="industryCategory" value={signupIndustry} />
 
-          {isBusStatus ? (
-            <input
-              type="text"
-              name="businessName"
-              placeholder="Business Name"
-              className="w-full border rounded-md px-4 py-2"
-            />
-          ) : null}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            Employment / Business Details (from Sign Up)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div>
+              <span className="text-slate-500 block text-xs">Business Owner</span>
+              <span className="font-semibold text-slate-900">{isBus}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-xs">Industry</span>
+              <span className="font-semibold text-slate-900">{signupIndustry || "Not set"}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-xs">
+                {isBusStatus ? "Business Name" : "Company / Business Name"}
+              </span>
+              <span className="font-semibold text-slate-900">{signupCompanyName || "Not set"}</span>
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 mb-4">
@@ -382,8 +425,8 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                 <li>Before uploading documents, rename them so the admin can review them properly.</li>
                 {statusMarital && <li>Marriage certificate required (you are married)</li>}
                 {!statusMarital && <li>Marriage certificate NOT required (you are not married)</li>}
-                {isBusStatus && <li>Business registration required (you are a business owner)</li>}
-                {!isBusStatus && <li>Business registration NOT required (you are not a business owner)</li>}
+                {isBusStatus && <li>Business registration required &amp; Certificate of Employment hidden (you are a business owner)</li>}
+                {!isBusStatus && <li>Certificate of Employment required &amp; Business registration hidden (you are not a business owner)</li>}
               </ul>
             </div>
           </Reveal>
@@ -420,11 +463,11 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                   <button
                     type="button"
                     onClick={() => document.getElementById(field.id)?.click()}
-                    className="mx-auto rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700 hover:bg-slate-200"
+                    className="mx-auto min-h-11 rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-200 transition-colors"
                   >
                     Add file(s)
                   </button>
-                  <p className="text-xs text-slate-500 mt-2">{(savedFiles[field.id]?.length ?? 0) + (selectedFiles[field.id]?.length ?? 0)}/{field.maxFiles} selected</p>
+                  <p className="text-xs text-slate-600 mt-2 tabular-nums">{(savedFiles[field.id]?.length ?? 0) + (selectedFiles[field.id]?.length ?? 0)}/{field.maxFiles} selected</p>
                 </>
               ) : (
                 <>
@@ -437,9 +480,9 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                         multiple={false}
                         accept={field.accept ?? ".pdf, .jpg, .jpeg, .png"}
                         onChange={handleFileChange}
-                        className="mx-auto text-sm cursor-pointer"
+                        className="mx-auto text-sm cursor-pointer max-w-full file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
                       />
-                      <p className="text-xs text-gray-400 mt-2">{field.note}</p>
+                      <p className="text-xs text-slate-600 mt-2">{field.note}</p>
                     </>
                   ) : null}
                 </>
@@ -449,14 +492,15 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                   {(savedFiles[field.id] ?? []).map((file, index) => (
                     <div key={`saved-${field.id}-${file.name}-${index}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                       <div className="flex-1 min-w-0">
-                        <span className="truncate block">{file.name}</span>
-                        <span className="text-xs text-slate-500">Saved</span>
+                        <span className="truncate block text-slate-900">{file.name}</span>
+                        <span className="text-xs text-slate-600">Saved</span>
                         {sizeBadge(file.size)}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRemoveSavedFile(field.id, index)}
-                        className="text-red-600 hover:text-red-800"
+                        aria-label={`Remove ${file.name}`}
+                        className="icon-hit-target w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-600 hover:bg-red-50 hover:text-red-800 transition-colors"
                       >
                         ×
                       </button>
@@ -465,14 +509,15 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
                   {(selectedFiles[field.id] ?? []).map((file, index) => (
                     <div key={`selected-${field.id}-${file.name}-${index}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                       <div className="flex-1 min-w-0">
-                        <span className="truncate block">{file.name}</span>
-                        <span className="text-xs text-slate-500">New</span>
+                        <span className="truncate block text-slate-900">{file.name}</span>
+                        <span className="text-xs text-slate-600">New</span>
                         {sizeBadge(file.size)}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRemoveSelectedFile(field.id, index)}
-                        className="text-red-600 hover:text-red-800"
+                        aria-label={`Remove ${file.name}`}
+                        className="icon-hit-target w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-600 hover:bg-red-50 hover:text-red-800 transition-colors"
                       >
                         ×
                       </button>
@@ -489,57 +534,40 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
           <button
             type="submit"
             disabled={isSaving}
-            className="px-6 py-2 rounded-md bg-blue-800 text-white hover:bg-blue-700 cursor-pointer disabled:opacity-60"
+            className="min-h-11 px-6 py-2.5 rounded-xl bg-blue-800 text-white font-semibold hover:bg-blue-700 cursor-pointer disabled:opacity-60 transition-colors"
           >
             {isSaving ? "Saving..." : "Review Application"}
           </button>
         </div>
       </form>
 
-      <AnimatePresence>
-        {error ? (
-          <motion.div
-            initial={reduced ? undefined : { opacity: 0 }}
-            animate={reduced ? undefined : { opacity: 1 }}
-            exit={reduced ? undefined : { opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-            onClick={() => setError("")}
-          >
-            <motion.div
-              initial={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              animate={reduced ? undefined : { opacity: 1, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              transition={reduced ? undefined : { duration: 0.2 }}
-              className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+      <Modal open={Boolean(error)} onClose={() => setError("")} size="sm" labelledBy="upload-error-title">
+        <div className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 text-red-600" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <div>
+              <h3 id="upload-error-title" className="text-lg font-semibold text-slate-900">Upload Error</h3>
+              <p className="mt-2 text-sm text-slate-600 max-w-prose">{error}</p>
+            </div>
+          </div>
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="min-h-11 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
             >
-              <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 text-red-600">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900">Upload Error</h3>
-                  <p className="mt-2 text-sm text-slate-600">{error}</p>
-                </div>
-              </div>
-              <div className="mt-6 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setError("")}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                >
-                  OK
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </main>
+              OK
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
   );
 }
 

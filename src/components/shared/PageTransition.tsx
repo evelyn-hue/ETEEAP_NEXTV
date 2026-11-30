@@ -2,23 +2,37 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { CSSProperties, ReactNode } from "react";
 
-type PageTransitionProps = { children: ReactNode; className?: string; style?: CSSProperties };
+type PageTransitionProps = {
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+};
 
-export default function PageTransition({ children, className = "", style }: PageTransitionProps) {
+export default function PageTransition({
+  children,
+  className = "",
+  style,
+}: PageTransitionProps) {
   const reduced = useReducedMotion();
 
-  if (reduced) return <main className={className} style={style}>{children}</main>;
+  if (reduced) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
 
   return (
-    <motion.main
+    <motion.div
       className={className}
       style={style}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, transition: { duration: 0.1 } }}
-      transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={{ type: "spring", stiffness: 360, damping: 32, mass: 0.8 }}
     >
       {children}
-    </motion.main>
+    </motion.div>
   );
 }

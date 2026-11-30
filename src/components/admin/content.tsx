@@ -11,10 +11,12 @@ import {
   FiEye,
   FiEyeOff,
 } from "react-icons/fi";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
 import Fetch_to from "@/utilities/Fetch_to";
 import Fetch_toFile from "@/utilities/Fetch_toFile";
 import Skeleton from "@/components/shared/Skeleton";
+import Modal from "@/components/shared/Modal";
+import ToastBanner, { type ToastState } from "@/components/shared/Toast";
 
 type PostType = "blog" | "video" | "event";
 
@@ -30,8 +32,6 @@ type Post = {
   status: "draft" | "published";
   created_at: string;
 };
-
-type Toast = { message: string; type: "success" | "error" | "info" };
 
 type PendingAction = {
   title: string;
@@ -67,39 +67,49 @@ function RichTextEditor({
 
   return (
     <div className="rounded-xl border border-slate-300 bg-white">
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 px-2 py-1.5">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 px-2 py-1.5" role="toolbar" aria-label="Formatting options">
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`rounded px-2 py-1 text-sm font-bold ${editor.isActive("bold") ? "bg-slate-200" : "hover:bg-slate-100"}`}
+          aria-pressed={editor.isActive("bold")}
+          aria-label="Bold"
+          className={`min-h-9 min-w-9 rounded px-2.5 py-1 text-sm font-bold ${editor.isActive("bold") ? "bg-slate-200 text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
         >
           B
         </button>
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`rounded px-2 py-1 text-sm italic ${editor.isActive("italic") ? "bg-slate-200" : "hover:bg-slate-100"}`}
+          aria-pressed={editor.isActive("italic")}
+          aria-label="Italic"
+          className={`min-h-9 min-w-9 rounded px-2.5 py-1 text-sm italic ${editor.isActive("italic") ? "bg-slate-200 text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
         >
           I
         </button>
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-          className={`rounded px-2 py-1 text-sm font-semibold ${editor.isActive("heading", { level: 2 }) ? "bg-slate-200" : "hover:bg-slate-100"}`}
+          aria-pressed={editor.isActive("heading", { level: 2 })}
+          aria-label="Heading level 2"
+          className={`min-h-9 min-w-9 rounded px-2.5 py-1 text-sm font-semibold ${editor.isActive("heading", { level: 2 }) ? "bg-slate-200 text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
         >
           H2
         </button>
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`rounded px-2 py-1 text-sm ${editor.isActive("bulletList") ? "bg-slate-200" : "hover:bg-slate-100"}`}
+          aria-pressed={editor.isActive("bulletList")}
+          aria-label="Bullet list"
+          className={`min-h-9 rounded px-2.5 py-1 text-sm ${editor.isActive("bulletList") ? "bg-slate-200 text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
         >
           • List
         </button>
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={`rounded px-2 py-1 text-sm ${editor.isActive("orderedList") ? "bg-slate-200" : "hover:bg-slate-100"}`}
+          aria-pressed={editor.isActive("orderedList")}
+          aria-label="Numbered list"
+          className={`min-h-9 rounded px-2.5 py-1 text-sm ${editor.isActive("orderedList") ? "bg-slate-200 text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
         >
           1. List
         </button>
@@ -117,7 +127,7 @@ export default function AdminContent() {
   const [activeTab, setActiveTab] = useState<PostType>("blog");
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   const [editing, setEditing] = useState<Post | null>(null);
@@ -134,7 +144,7 @@ export default function AdminContent() {
   const [eventLocation, setEventLocation] = useState("");
   const [formStatus, setFormStatus] = useState<"draft" | "published">("draft");
 
-  const showToast = (message: string, type: Toast["type"] = "info") => {
+  const showToast = (message: string, type: NonNullable<ToastState>["type"] = "info") => {
     setToast({ message, type });
     window.setTimeout(() => setToast(null), 3000);
   };
@@ -276,14 +286,19 @@ export default function AdminContent() {
   };
 
   const updateStatus = async (id: string, status: "draft" | "published") => {
-    const result = await Fetch_to("/services/supabase/content/update", { id, status });
-    if (result.success) {
-      setPosts((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status } : p))
-      );
-      showToast("Status updated.", "success");
-    } else {
-      showToast(result.message || "Update failed.", "error");
+    const prevPosts = posts;
+    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
+    try {
+      const result = await Fetch_to("/services/supabase/content/update", { id, status });
+      if (result.success) {
+        showToast("Status updated.", "success");
+      } else {
+        setPosts(prevPosts);
+        showToast(result.message || "Update failed.", "error");
+      }
+    } catch {
+      setPosts(prevPosts);
+      showToast("Update failed.", "error");
     }
   };
 
@@ -298,12 +313,19 @@ export default function AdminContent() {
   };
 
   const deletePost = async (id: string) => {
-    const result = await Fetch_to("/services/supabase/content/delete", { id });
-    if (result.success) {
-      setPosts((prev) => prev.filter((p) => p.id !== id));
-      showToast("Content deleted.", "success");
-    } else {
-      showToast(result.message || "Delete failed.", "error");
+    const prevPosts = posts;
+    setPosts((prev) => prev.filter((p) => p.id !== id));
+    try {
+      const result = await Fetch_to("/services/supabase/content/delete", { id });
+      if (result.success) {
+        showToast("Content deleted.", "success");
+      } else {
+        setPosts(prevPosts);
+        showToast(result.message || "Delete failed.", "error");
+      }
+    } catch {
+      setPosts(prevPosts);
+      showToast("Delete failed.", "error");
     }
   };
 
@@ -315,34 +337,48 @@ export default function AdminContent() {
       <div className="mx-auto max-w-7xl">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Content</p>
-          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display">Manage Content</h1>
-          <p className="mt-1 text-sm text-slate-500">Create and manage blogs, videos, and events.</p>
+          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Manage Content</h1>
+          <p className="mt-1 text-sm text-slate-600">Create and manage blogs, videos, and events.</p>
         </div>
 
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          {(["blog", "video", "event"] as PostType[]).map((t) => (
+        <LayoutGroup id="admin-content-tab">
+          <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="Content types">
+            {(["blog", "video", "event"] as PostType[]).map((t) => {
+              const isActive = activeTab === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(t)}
+                  className={`relative inline-flex min-h-11 items-center rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
+                    isActive
+                      ? "text-white"
+                      : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="admin-content-tab-pill"
+                      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-blue-600"
+                    />
+                  )}
+                  <span className="relative z-10">{TYPE_LABELS[t]}</span>
+                </button>
+              );
+            })}
             <button
-              key={t}
               type="button"
-              onClick={() => setActiveTab(t)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                activeTab === t
-                  ? "bg-blue-600 text-white"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-              }`}
+              onClick={() => openCreate(activeTab)}
+              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
             >
-              {TYPE_LABELS[t]}
+              <FiPlus aria-hidden="true" />
+              Add {activeTab === "blog" ? "Blog" : activeTab === "video" ? "Video" : "Event"}
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => openCreate(activeTab)}
-            className="ml-auto inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            <FiPlus />
-            Add {activeTab === "blog" ? "Blog" : activeTab === "video" ? "Video" : "Event"}
-          </button>
-        </div>
+          </div>
+        </LayoutGroup>
 
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -368,7 +404,7 @@ export default function AdminContent() {
                       <p className="mt-1 truncate text-xs text-slate-500">{post.video_url}</p>
                     ) : null}
                     {post.type === "event" ? (
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-600 tabular-nums">
                         {formatDate(post.event_date)} {post.event_location ? `· ${post.event_location}` : ""}
                       </p>
                     ) : null}
@@ -394,25 +430,25 @@ export default function AdminContent() {
                   <button
                     type="button"
                     onClick={() => openEdit(post)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    <FiEdit />
+                    <FiEdit aria-hidden="true" />
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleStatus(post)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    {post.status === "published" ? <FiEyeOff /> : <FiEye />}
+                    {post.status === "published" ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
                     {post.status === "published" ? "Unpublish" : "Publish"}
                   </button>
                   <button
                     type="button"
                     onClick={() => requestDelete(post)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50"
                   >
-                    <FiTrash2 />
+                    <FiTrash2 aria-hidden="true" />
                     Delete
                   </button>
                 </div>
@@ -421,205 +457,189 @@ export default function AdminContent() {
           </div>
         )}
 
-        <AnimatePresence>
-          {isCreating ? (
-            <motion.div
-              initial={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              animate={reduced ? undefined : { opacity: 1, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-0 py-0"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) closeForm();
-              }}
-            >
-              <div className="w-full h-full rounded-none bg-white shadow-2xl overflow-auto">
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    {editing ? "Edit" : "Add"}{" "}
-                    {formType === "blog" ? "Blog" : formType === "video" ? "Video" : "Event"}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={closeForm}
-                    className="rounded-full p-2 text-slate-500 hover:bg-slate-100"
-                  >
-                    <FiX size={18} />
-                  </button>
+        <Modal
+          open={isCreating}
+          onClose={closeForm}
+          variant="sheet"
+          size="xl"
+          labelledBy="admin-content-editor-title"
+          className="h-dvh sm:h-[92dvh] flex flex-col"
+        >
+          <div className="flex flex-col h-full bg-white">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+              <h2 id="admin-content-editor-title" className="text-lg font-semibold text-slate-900">
+                {editing ? "Edit" : "Add"}{" "}
+                {formType === "blog" ? "Blog" : formType === "video" ? "Video" : "Event"}
+              </h2>
+              <button
+                type="button"
+                onClick={closeForm}
+                aria-label="Close content editor"
+                className="icon-hit-target rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <FiX size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              <div className="mx-auto max-w-3xl space-y-6 p-6">
+                <div>
+                  <label htmlFor="admin-content-title" className="mb-1.5 block text-sm font-semibold text-slate-800">Title</label>
+                  <input
+                    id="admin-content-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Title"
+                    className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
+                  />
                 </div>
 
-                <div className="mx-auto max-w-3xl space-y-6 p-6">
+                {formType === "video" ? (
                   <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Title</label>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Title"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                    />
-                  </div>
-
-                  {formType === "video" ? (
-                    <div>
-                      <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                        Video URL (YouTube / Vimeo / Google Drive)
-                      </label>
-                      <input
-                        type="text"
-                        value={videoUrl}
-                        onChange={(e) => setVideoUrl(e.target.value)}
-                        placeholder="https://..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                      />
-                    </div>
-                  ) : null}
-
-                  {formType === "event" ? (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div>
-                        <label className="mb-1.5 block text-sm font-semibold text-slate-700">Event Date</label>
-                        <input
-                          type="date"
-                          value={eventDate}
-                          onChange={(e) => setEventDate(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-semibold text-slate-700">Location</label>
-                        <input
-                          type="text"
-                          value={eventLocation}
-                          onChange={(e) => setEventLocation(e.target.value)}
-                          placeholder="Venue"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                      {formType === "blog" ? "Body" : "Description"}
+                    <label htmlFor="admin-content-videoUrl" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                      Video URL (YouTube / Vimeo / Google Drive)
                     </label>
-                    <RichTextEditor value={body} onChange={setBody} />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Cover Image</label>
-                    {coverImage ? (
-                      <img
-                        src={coverImage}
-                        alt="Cover"
-                        className="mb-2 h-32 w-full rounded-xl object-cover"
-                      />
-                    ) : null}
                     <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploading}
-                      onChange={(e) => {
-                        const file = e.currentTarget.files?.[0];
-                        if (file) void handleUploadCover(file);
-                      }}
-                      className="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
+                      id="admin-content-videoUrl"
+                      type="url"
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
                     />
-                    {uploading ? <p className="mt-1 text-xs text-slate-500">Uploading...</p> : null}
                   </div>
+                ) : null}
 
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Status</label>
-                    <select
-                      value={formStatus}
-                      onChange={(e) => setFormStatus(e.target.value as "draft" | "published")}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                    >
-                      <option value="draft">Draft</option>
-                      <option value="published">Published</option>
-                    </select>
+                {formType === "event" ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="admin-content-eventDate" className="mb-1.5 block text-sm font-semibold text-slate-800">Event Date</label>
+                      <input
+                        id="admin-content-eventDate"
+                        type="date"
+                        value={eventDate}
+                        onChange={(e) => setEventDate(e.target.value)}
+                        className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 tabular-nums outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="admin-content-location" className="mb-1.5 block text-sm font-semibold text-slate-800">Location</label>
+                      <input
+                        id="admin-content-location"
+                        type="text"
+                        value={eventLocation}
+                        onChange={(e) => setEventLocation(e.target.value)}
+                        placeholder="Venue"
+                        className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
+                      />
+                    </div>
                   </div>
+                ) : null}
 
-                  <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
-                    <button
-                      type="button"
-                      onClick={closeForm}
-                      className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openConfirmation({
-                          title: editing ? "Save Changes" : "Create Content",
-                          message: `Are you sure you want to ${editing ? "save changes to" : "create"} "${title || "this content"}"?`,
-                          confirmLabel: editing ? "Save" : "Create",
-                          cancelLabel: "Cancel",
-                          execute: () => void save(),
-                        })
-                      }
-                      disabled={saving}
-                      className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-                    >
-                      {saving ? "Saving..." : "Save"}
-                    </button>
-                  </div>
+                <div>
+                  <span className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    {formType === "blog" ? "Body" : "Description"}
+                  </span>
+                  <RichTextEditor value={body} onChange={setBody} />
                 </div>
-              </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
 
-        <AnimatePresence>
-          {pendingAction ? (
-            <motion.div
-              initial={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              animate={reduced ? undefined : { opacity: 1, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 0.95 }}
-              className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) closeConfirmation();
-              }}
-            >
-              <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-                <h3 className="text-lg font-semibold text-slate-900">{pendingAction.title}</h3>
-                <p className="mt-2 text-sm text-slate-600">{pendingAction.message}</p>
-                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={closeConfirmation}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    {pendingAction.cancelLabel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pendingAction.execute();
-                      closeConfirmation();
+                <div>
+                  <label htmlFor="admin-content-cover" className="mb-1.5 block text-sm font-semibold text-slate-800">Cover Image</label>
+                  {coverImage ? (
+                    <img
+                      src={coverImage}
+                      alt="Cover"
+                      className="mb-2 h-32 w-full rounded-xl object-cover"
+                    />
+                  ) : null}
+                  <input
+                    id="admin-content-cover"
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      if (file) void handleUploadCover(file);
                     }}
-                    className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                    className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-blue-700"
+                  />
+                  {uploading ? <p className="mt-1 text-xs text-slate-600">Uploading...</p> : null}
+                </div>
+
+                <div>
+                  <label htmlFor="admin-content-status" className="mb-1.5 block text-sm font-semibold text-slate-800">Status</label>
+                  <select
+                    id="admin-content-status"
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value as "draft" | "published")}
+                    className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
                   >
-                    {pendingAction.confirmLabel}
-                  </button>
+                    <option value="draft">Draft</option>
+                    <option value="published">Published</option>
+                  </select>
                 </div>
               </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
+            </div>
 
-      {toast ? (
-        <div className="fixed bottom-6 right-6 z-50 w-full max-w-sm rounded-2xl border bg-white p-4 shadow-2xl ring-1 ring-slate-200/30">
-          <div className={`flex items-start gap-3 ${toast.type === "success" ? "text-green-900" : toast.type === "error" ? "text-red-900" : "text-slate-900"}`}>
-            <div className={`mt-1 h-2.5 w-2.5 rounded-full ${toast.type === "success" ? "bg-green-500" : toast.type === "error" ? "bg-red-500" : "bg-slate-400"}`} />
-            <div>
-              <p className="font-semibold">{toast.type === "success" ? "Success" : toast.type === "error" ? "Error" : "Info"}</p>
-              <p className="mt-1 text-sm leading-6">{toast.message}</p>
+            <div className="shrink-0 flex justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4 safe-bottom">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openConfirmation({
+                    title: editing ? "Save Changes" : "Create Content",
+                    message: `Are you sure you want to ${editing ? "save changes to" : "create"} "${title || "this content"}"?`,
+                    confirmLabel: editing ? "Save" : "Create",
+                    cancelLabel: "Cancel",
+                    execute: () => void save(),
+                  })
+                }
+                disabled={saving}
+                className="min-h-11 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
             </div>
           </div>
-        </div>
-      ) : null}
+        </Modal>
+
+        <Modal open={Boolean(pendingAction)} onClose={closeConfirmation} size="sm" labelledBy="admin-content-confirm-title">
+          {pendingAction && (
+            <div className="p-6">
+              <h3 id="admin-content-confirm-title" className="text-lg font-semibold text-slate-900">{pendingAction.title}</h3>
+              <p className="mt-2 text-sm text-slate-600 max-w-prose">{pendingAction.message}</p>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeConfirmation}
+                  className="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {pendingAction.cancelLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pendingAction.execute();
+                    closeConfirmation();
+                  }}
+                  className="min-h-11 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  {pendingAction.confirmLabel}
+                </button>
+              </div>
+            </div>
+          )}
+        </Modal>
+      </div>
+
+      <ToastBanner toast={toast} position="bottom-right" onDismiss={() => setToast(null)} />
     </main>
   );
 }

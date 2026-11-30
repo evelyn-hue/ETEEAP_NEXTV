@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import imgSrc from "@/config/img_src.json";
 import Image from "next/image";
@@ -11,8 +12,10 @@ import Reveal from "@/components/shared/Reveal";
 
 const programImages: Record<string, string> = {
   "Bachelor of Arts in English Language Studies": imgSrc.art || "/arts.png",
-  "Bachelor of Science in Business Administration - Human Resource Management": imgSrc.hrm || "/hrm.png",
-  "Bachelor of Science in Business Administration - Marketing Management": imgSrc.mm || "/mm.png",
+  "Bachelor of Science in Business Administration - Human Resource Management":
+    imgSrc.hrm || "/hrm.png",
+  "Bachelor of Science in Business Administration - Marketing Management":
+    imgSrc.mm || "/mm.png",
   "Bachelor of Science in Hospitality Management": imgSrc.hm || "/hm.png",
 };
 
@@ -29,14 +32,16 @@ const programs = [
     description:
       "The Bachelor of Science in Business Administration with a specialization in Human Resource Management prepares students to become strategic leaders in workforce development and organizational success. This program delves into the core principles of human capital management, covering essential areas such as recruitment, employee relations, performance management, and workplace diversity.",
     link: "/courses/BSBA-HRM",
-    apply: "/form?program=Bachelor of Science in Business Administration - Human Resource Management",
+    apply:
+      "/form?program=Bachelor of Science in Business Administration - Human Resource Management",
   },
   {
     name: "Bachelor of Science in Business Administration - Marketing Management",
     description:
       "The Bachelor of Science in Business Administration with a focus on Marketing Management equips students with the strategic acumen and creative skills needed to thrive in the fast-paced world of marketing and brand management. This program covers fundamental marketing principles, including market research, consumer behavior, branding, and digital marketing strategies.",
     link: "/courses/BSBA-MM",
-    apply: "/form?program=Bachelor of Science in Business Administration - Marketing Management",
+    apply:
+      "/form?program=Bachelor of Science in Business Administration - Marketing Management",
   },
   {
     name: "Bachelor of Science in Hospitality Management",
@@ -48,7 +53,7 @@ const programs = [
 ];
 
 const staff = [
-  { name: "Renell L. Bruma, MBA-HRM, CHRA", image: imgSrc.bruma || "/bruma.jpg" },
+  { name: "Renell L. Bruma, MBA-HRM, CHRA", image: imgSrc.bruma || "/Bruma.jpg" },
   { name: "Ellen Glice Sesante", image: imgSrc.ellen || "/ellen.jpg" },
 ];
 
@@ -68,7 +73,14 @@ export default function Program() {
       return;
     }
     const normalizedStatus = String(applicant_status || "").trim().toLowerCase();
-    const blockedStatuses = ["submitted", "under review", "accepted", "approved", "pending", "in progress"];
+    const blockedStatuses = [
+      "submitted",
+      "under review",
+      "accepted",
+      "approved",
+      "pending",
+      "in progress",
+    ];
     setHasSubmittedApplication(blockedStatuses.includes(normalizedStatus));
     fetch("/services/supabase/alumni_profiles/retrieve", {
       method: "POST",
@@ -77,9 +89,10 @@ export default function Program() {
     })
       .then((r) => r.json())
       .then((data) => {
-        const profiles = Array.isArray(data) ? data : (data.data || []);
+        const profiles = Array.isArray(data) ? data : data.data || [];
         const hasActive = profiles.some(
-          (p: { verification_status?: string }) => String(p.verification_status ?? "").toLowerCase() !== "rejected",
+          (p: { verification_status?: string }) =>
+            String(p.verification_status ?? "").toLowerCase() !== "rejected",
         );
         setIsAlumni(hasActive);
       })
@@ -88,81 +101,107 @@ export default function Program() {
   }, [authLoading, email, applicant_status]);
 
   return (
-    <main>
+    <div className="pt-14">
       {/* Hero */}
-      <section className="relative w-full h-64 md:h-80 flex items-center justify-center overflow-hidden bg-primary">
+      <section className="relative flex h-64 w-full items-center justify-center overflow-hidden bg-primary md:h-80">
         <div className="absolute inset-0 bg-black/40" />
-        <div className="relative z-10 text-center px-6">
-          <SectionEyebrow className="text-white/80">Programs</SectionEyebrow>
-          <h1 className="text-4xl md:text-5xl font-bold text-white font-display">
+        <div className="relative z-10 px-6 text-center">
+          <SectionEyebrow className="text-center text-blue-200">
+            Programs
+          </SectionEyebrow>
+          <h1 className="font-display text-4xl font-bold tracking-[-0.025em] text-white md:text-5xl">
             Program Offerings
           </h1>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-6 py-20 space-y-20">
-
+      <div className="mx-auto max-w-7xl space-y-20 px-6 py-20">
         {/* Program Cards */}
         <Reveal>
           <section>
             <SectionEyebrow className="text-center">Our Programs</SectionEyebrow>
-            <SectionHeading level="h1" className="text-center mb-12">
+            <SectionHeading level="h2" className="mb-12 text-center">
               Choose Your Path
             </SectionHeading>
-            <div className="grid md:grid-cols-2 gap-10">
+            {(hasSubmittedApplication || isAlumni) && !checkingApplication ? (
+              <p
+                role="status"
+                className="mx-auto mb-8 max-w-2xl rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-center text-sm text-blue-900"
+              >
+                {hasSubmittedApplication
+                  ? "You already have an active application under your account. You can apply again only if your current application is rejected."
+                  : "You are already a registered ETEEAP alumni member."}
+              </p>
+            ) : null}
+
+            <div className="grid gap-10 md:grid-cols-2">
               {programs.map((program, index) => (
-                <div
+                <article
                   key={index}
-                  className="group relative rounded-xl overflow-hidden shadow-lg transition-all duration-300 hover:shadow-xl hover:scale-[1.02] h-96 flex flex-col"
+                  className="group relative flex min-h-96 flex-col overflow-hidden rounded-2xl shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
                 >
-                  <div className="relative w-full h-48 overflow-hidden bg-gray-200">
+                  <div className="relative h-48 w-full shrink-0 overflow-hidden bg-slate-200">
                     <Image
-                      src={programImages[program.name] || programImages["Bachelor of Arts in English Language Studies"]}
+                      src={
+                        programImages[program.name] ||
+                        programImages["Bachelor of Arts in English Language Studies"]
+                      }
                       alt={program.name}
                       fill
-                      className="object-cover group-hover:scale-110 transition-transform duration-300"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>
-                  <div className="flex-1 p-6 flex flex-col justify-between relative bg-primary">
-                    <div className="absolute inset-0 bg-black/50 group-hover:bg-black/40 transition-colors duration-300" />
+                  <div className="relative flex flex-1 flex-col justify-between bg-primary p-6">
+                    <div className="absolute inset-0 bg-black/45 transition-colors duration-300 group-hover:bg-black/35" />
                     <div className="relative z-10">
-                      <h2 className="text-xl font-bold mb-2 text-white">
+                      <h3 className="mb-2 text-xl font-bold text-white leading-snug">
                         {program.name}
-                      </h2>
-                      <p className="text-gray-100 text-sm line-clamp-2">
+                      </h3>
+                      <p className="max-w-prose text-sm leading-relaxed text-slate-100 line-clamp-2">
                         {program.description}
                       </p>
                     </div>
-                    <div className="relative z-10 flex gap-2">
-                      <button
-                        className="mt-8 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg hover:shadow-blue-500/50 hover:scale-105 cursor-pointer"
-                        onClick={() => router.push(program.link)}
+                    <div className="relative z-10 mt-6 flex flex-wrap gap-3">
+                      <Link
+                        href={program.link}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-blue-700"
                       >
                         Learn More
-                      </button>
+                      </Link>
                       <button
-                        className="mt-8 bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg hover:shadow-green-500/50 hover:scale-105 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-400 disabled:hover:scale-100 disabled:hover:bg-gray-400"
-                        disabled={checkingApplication || hasSubmittedApplication || isAlumni}
+                        type="button"
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-emerald-700 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-400 disabled:hover:bg-slate-400"
+                        disabled={
+                          checkingApplication || hasSubmittedApplication || isAlumni
+                        }
                         title={
                           hasSubmittedApplication
-                            ? "You already applied for this account. If your application was rejected, you can apply again."
+                            ? "You already applied for this account."
                             : isAlumni
                               ? "You are already an alumni member."
                               : undefined
                         }
                         onClick={() => {
                           if (!email || !isLoggedIn) {
-                            router.push(`/auth/signin?next=${encodeURIComponent(program.apply)}`);
+                            router.push(
+                              `/auth/signin?next=${encodeURIComponent(program.apply)}`,
+                            );
                             return;
                           }
                           router.push(program.apply);
                         }}
                       >
-                        {checkingApplication ? "Checking..." : hasSubmittedApplication ? "Already Applied" : isAlumni ? "Already an Alumni" : "Apply"}
+                        {checkingApplication
+                          ? "Checking..."
+                          : hasSubmittedApplication
+                            ? "Already Applied"
+                            : isAlumni
+                              ? "Already an Alumni"
+                              : "Apply"}
                       </button>
                     </div>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           </section>
@@ -170,12 +209,12 @@ export default function Program() {
 
         {/* Coordinators */}
         <Reveal>
-          <section className="bg-section-warm rounded-xl p-12 text-center">
-            <SectionEyebrow>Team</SectionEyebrow>
+          <section className="bg-section-warm rounded-2xl p-10 text-center md:p-12">
+            <SectionEyebrow className="text-center">Team</SectionEyebrow>
             <SectionHeading level="h2" className="text-center">
               Program Coordinators
             </SectionHeading>
-            <div className="flex flex-col md:flex-row justify-center gap-12 mt-8">
+            <div className="mt-8 flex flex-col justify-center gap-12 md:flex-row">
               {staff.map((member, index) => (
                 <div
                   key={index}
@@ -186,7 +225,7 @@ export default function Program() {
                     alt={member.name}
                     width={96}
                     height={96}
-                    className="rounded-full object-cover mb-3 shadow-md"
+                    className="mb-3 h-24 w-24 rounded-full object-cover shadow-md"
                   />
                   <span className="text-lg font-semibold text-primary">
                     {member.name}
@@ -196,8 +235,7 @@ export default function Program() {
             </div>
           </section>
         </Reveal>
-
       </div>
-    </main>
+    </div>
   );
 }

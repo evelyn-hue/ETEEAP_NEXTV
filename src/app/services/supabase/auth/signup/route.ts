@@ -10,21 +10,54 @@ function generateOtp() {
 }
 
 export async function POST(req: NextRequest) {
-    const { email, phone, civil_status, password, fullName } = await req.json();
+    const {
+        email,
+        phone,
+        civil_status,
+        password,
+        fullName,
+        user_type,
+        industry,
+        company_name,
+        sex,
+        is_business_owner,
+    } = await req.json();
 
     if (!email) return NextResponse.json({ success: false, error: "Email Not Exist" }, { status: 404 });
 
     const cleanEmail = email.trim().toLowerCase();
+    const normalizedUserType = String(user_type || "").toLowerCase() === "alumni" ? "alumni" : "applicant";
+    const normalizedBusinessOwner = String(is_business_owner || "").toLowerCase() === "yes" ? "Yes" : "No";
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        let insertPayload: Record<string, unknown> = { email: cleanEmail, phone, civil_status, password: hashedPassword, fullName };
+        const basePayload: Record<string, unknown> = {
+            email: cleanEmail,
+            phone,
+            civil_status,
+            password: hashedPassword,
+            fullName,
+        };
+        const extendedPayload: Record<string, unknown> = {
+            ...basePayload,
+            user_type: normalizedUserType,
+            industry: industry ? String(industry).trim() : null,
+            company_name: company_name ? String(company_name).trim() : null,
+            sex: sex ? String(sex).trim() : null,
+            is_business_owner: normalizedBusinessOwner,
+        };
 
-        // Try with email_verified, fall back if column doesn't exist
-        let { error } = await supabaseServer.from("auth").insert([{ ...insertPayload, email_verified: false }]);
-        if (error && (error.message.includes("email_verified") || error.code === "42703")) {
-            ({ error } = await supabaseServer.from("auth").insert([insertPayload]));
+        // Try with email_verified + extended profile fields, fall back gracefully if columns don't exist
+        let { error } = await supabaseServer.from("auth").insert([{ ...extendedPayload, email_verified: false }]);
+        if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+            ({ error } = await supabaseServer.from("auth").insert([extendedPayload]));
+        }
+        if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+            ({ error } = await supabaseServer.from("auth").insert([{ ...basePayload, email_verified: false }]));
+        }
+        if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+            ({ error } = await supabaseServer.from("auth").insert([basePayload]));
         }
 
         if (error) {
@@ -49,10 +82,19 @@ export async function POST(req: NextRequest) {
             const { data: userData } = await supabaseServer.from("auth").select("id, email, phone, civil_status, fullName, profilePicture").eq("email", cleanEmail).limit(1);
 
             if (userData?.[0]) {
-                const final_data = { data: userData };
+                const jwtUser = { ...userData[0], role: normalizedUserType };
+                const final_data = { data: [jwtUser] };
                 const token = jwt.sign({ final_data }, process.env.JWT_SECRET || "", { expiresIn: "30d" });
                 const cookieStore = await cookies();
-                cookieStore.set({ name: "token", value: token, httpOnly: true, secure: false, sameSite: "strict", path: "/", maxAge: 60 * 60 * 24 * 30 });
+                cookieStore.set({
+                    name: "token",
+                    value: token,
+                    httpOnly: true,
+                    secure: process.env.NODE_ENV === "production",
+                    sameSite: "strict",
+                    path: "/",
+                    maxAge: 60 * 60 * 24 * 30,
+                });
                 return NextResponse.json({ success: true, token }, { status: 200 });
             }
             return NextResponse.json({ success: true }, { status: 200 });

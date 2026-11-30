@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { verifySession, isAdminUser } from "@/lib/auth";
+import {
+  applyPrivacyFilter,
+  normalizeAlumniProfile,
+} from "@/lib/alumni";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,11 +16,11 @@ export async function POST(req: NextRequest) {
       .select("*")
       .order("created_at", { ascending: false });
 
-    // Non-admins only get verified, public alumni
+    // Public/non-admin callers only get verified, non-private alumni
     if (!isCallerAdmin) {
       query = query
         .eq("verification_status", "verified")
-        .eq("visibility", "public");
+        .or("visibility.is.null,visibility.neq.private");
     }
 
     const { data, error } = await query;
@@ -29,31 +33,41 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Enrich profiles missing profile_picture with auth profilePicture
-    const enriched = await Promise.all(
-      (data || []).map(async (profile) => {
-        if (profile.profile_picture) return profile;
-        if (!profile.email) return profile;
+    // Normalize, enrich missing profile_picture, and enforce per-field privacy
+    const processed = await Promise.all(
+      (data || []).map(async (rawRow) => {
+        let profile = normalizeAlumniProfile(rawRow as Record<string, unknown>);
 
-        try {
-          const { data: authUser } = await supabaseServer
-            .from("auth")
-            .select("profilePicture")
-            .eq("email", profile.email.trim().toLowerCase())
-            .limit(1)
-            .single();
+        if (!profile.profile_picture && profile.email) {
+          try {
+            const { data: authUser } = await supabaseServer
+              .from("auth")
+              .select("profilePicture")
+              .eq("email", profile.email.trim().toLowerCase())
+              .limit(1)
+              .single();
 
-          if (authUser?.profilePicture) {
-            return { ...profile, profile_picture: authUser.profilePicture };
+            if (authUser?.profilePicture) {
+              profile = { ...profile, profile_picture: authUser.profilePicture };
+            }
+          } catch {
+            // auth lookup failed — skip enrichment
           }
-        } catch { /* auth lookup failed — skip enrichment */ }
+        }
 
-        return profile;
+        const isOwnerOrAdmin =
+          isCallerAdmin ||
+          (Boolean(caller?.email) &&
+            Boolean(profile.email) &&
+            caller!.email.toLowerCase().trim() ===
+              profile.email.toLowerCase().trim());
+
+        return applyPrivacyFilter(profile, { isOwnerOrAdmin });
       })
     );
 
     return NextResponse.json(
-      { success: true, data: enriched },
+      { success: true, data: processed },
       { status: 200 }
     );
   } catch (error) {

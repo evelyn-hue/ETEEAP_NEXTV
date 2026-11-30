@@ -15,6 +15,8 @@ export async function POST(req: NextRequest) {
       .from("form")
       .select("*, id")
       .eq("email", userEmail.toLowerCase().trim())
+      .neq("form_status", "Delete")
+      .order("created_at", { ascending: false })
       .limit(1);
 
     if (error) {

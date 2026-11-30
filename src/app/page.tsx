@@ -11,9 +11,8 @@ export default function LandPage() {
   const [email, setEmail] = useState("");
 
   useEffect(() => {
-    const Verify = async() => {
+    const Verify = async () => {
       const response = await Fetch_to(api_link.jwt.verify);
-      
 
       if (response.success) {
         const response_data = response.data.message.final_data.data[0];
@@ -27,10 +26,12 @@ export default function LandPage() {
   }, []);
 
   return (
-    <PageTransition>
+    <PageTransition className="flex min-h-screen flex-col">
       <Header showProfile={showProfile} email={email} />
-      <Banner />
-      <EventsCarousel />
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+        <Banner />
+        <EventsCarousel />
+      </main>
       <Footer />
     </PageTransition>
   );

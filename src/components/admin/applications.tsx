@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Reveal from "@/components/shared/Reveal";
 import Skeleton from "@/components/shared/Skeleton";
+import Modal from "@/components/shared/Modal";
 import { ALL_DOCUMENTS } from "@/lib/documents";
 
 type ApplicationStatus =
@@ -155,8 +156,8 @@ export default function AdminApplications() {
         {/* Page Header */}
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Applications</p>
-          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display">Verify Applications</h1>
-          <p className="mt-1 text-sm text-slate-500">Review and manage all submitted applications from applicants.</p>
+          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Verify Applications</h1>
+          <p className="mt-1 text-sm text-slate-600">Review and manage all submitted applications from applicants.</p>
         </div>
 
         {/* Stats + Actions */}
@@ -165,45 +166,49 @@ export default function AdminApplications() {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl bg-amber-50 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-amber-800">{totals.draft}</p>
-                <p className="text-xs uppercase tracking-wide text-amber-600">Draft</p>
+                <p className="text-2xl font-bold text-amber-800 tabular-nums">{totals.draft}</p>
+                <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold">Draft</p>
               </div>
               <div className="rounded-xl bg-blue-50 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-blue-800">{totals.underReview}</p>
-                <p className="text-xs uppercase tracking-wide text-blue-600">Under Review</p>
+                <p className="text-2xl font-bold text-blue-800 tabular-nums">{totals.underReview}</p>
+                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">Under Review</p>
               </div>
               <div className="rounded-xl bg-green-50 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-green-800">{totals.accepted}</p>
-                <p className="text-xs uppercase tracking-wide text-green-600">Accepted</p>
+                <p className="text-2xl font-bold text-green-800 tabular-nums">{totals.accepted}</p>
+                <p className="text-xs uppercase tracking-wide text-green-700 font-semibold">Accepted</p>
               </div>
               <div className="rounded-xl bg-red-50 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-red-800">{totals.rejected}</p>
-                <p className="text-xs uppercase tracking-wide text-red-600">Rejected</p>
+                <p className="text-2xl font-bold text-red-800 tabular-nums">{totals.rejected}</p>
+                <p className="text-xs uppercase tracking-wide text-red-700 font-semibold">Rejected</p>
               </div>
             </div>
           </div>
         </Reveal>
 
         {/* Search + Refresh */}
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm ring-1 ring-transparent focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition-all">
-            <Search className="shrink-0 text-slate-400" size={18} />
+        <search aria-label="Search applications" className="mb-6 flex items-center gap-3">
+          <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 min-h-11 shadow-sm ring-1 ring-transparent focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition-all">
+            <Search className="shrink-0 text-slate-500" size={18} aria-hidden="true" />
+            <label htmlFor="admin-apps-search" className="sr-only">Search applications</label>
             <input
+              id="admin-apps-search"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name, email, program, or status..."
-              className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
             />
           </div>
           <button
+            type="button"
             onClick={fetchApplications}
             disabled={fetching}
-            className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60 shadow-sm"
+            className="shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60 shadow-sm"
           >
-            <RefreshCw className={fetching ? "animate-spin" : ""} size={16} />
+            <RefreshCw className={fetching ? "animate-spin" : ""} size={16} aria-hidden="true" />
             Refresh
           </button>
-        </div>
+        </search>
 
         {/* Loading State */}
         {fetching ? (
@@ -261,15 +266,16 @@ export default function AdminApplications() {
                     </p>
                     <p>
                       <span className="font-medium text-slate-900">Submitted:</span>{" "}
-                      {formatDate(item.created_at)}
+                      <span className="tabular-nums">{formatDate(item.created_at)}</span>
                     </p>
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => setSelectedApp(item)}
-                    className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-600"
+                    className="mt-4 w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
                   >
-                    <Eye size={16} />
+                    <Eye size={16} aria-hidden="true" />
                     View Details
                   </button>
                 </article>
@@ -281,21 +287,27 @@ export default function AdminApplications() {
             <Reveal>
             <section className="hidden overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/30 md:block">
               <div className="border-b border-slate-200 px-6 py-4">
-                <h2 className="text-lg font-semibold text-slate-900">
+                <h2 className="text-lg font-semibold text-slate-900 tabular-nums">
                   Applications ({filteredApplications.length})
                 </h2>
               </div>
 
-              <div className="overflow-x-auto">
+              <div
+                className="table-scroll-region max-h-[38rem] overflow-y-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Verify applications table"
+              >
                 <table className="w-full min-w-175">
-                  <thead className="bg-blue-800 text-left text-sm text-white">
+                  <caption className="sr-only">Submitted applicant applications</caption>
+                  <thead className="sticky top-0 z-10 bg-blue-800 text-left text-sm text-white">
                     <tr>
-                      <th className="px-6 py-4 font-semibold">Applicant</th>
-                      <th className="px-6 py-4 font-semibold">Email</th>
-                      <th className="px-6 py-4 font-semibold">Program</th>
-                      <th className="px-6 py-4 font-semibold">Status</th>
-                      <th className="px-6 py-4 font-semibold">Submitted</th>
-                      <th className="px-6 py-4 font-semibold text-right">Action</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Applicant</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Email</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Program</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Status</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Submitted</th>
+                      <th scope="col" className="px-6 py-4 font-semibold text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
@@ -309,15 +321,16 @@ export default function AdminApplications() {
                         <td className="px-6 py-4">
                           <StatusBadge status={item.form_status} />
                         </td>
-                        <td className="px-6 py-4 text-sm text-slate-600">
+                        <td className="px-6 py-4 text-sm text-slate-600 tabular-nums whitespace-nowrap">
                           {formatDate(item.created_at)}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <button
+                            type="button"
                             onClick={() => setSelectedApp(item)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 transition shadow-xs"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition shadow-xs"
                           >
-                            <Eye size={15} />
+                            <Eye size={15} aria-hidden="true" />
                             View
                           </button>
                         </td>
@@ -332,36 +345,40 @@ export default function AdminApplications() {
         )}
 
         {/* Modal - Application Details */}
-        {selectedApp && (
-          <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-0 py-0"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedApp(null);
-            }}
-          >
-            <div className="w-full h-full rounded-none bg-white shadow-2xl overflow-auto">
+        <Modal
+          open={Boolean(selectedApp)}
+          onClose={() => setSelectedApp(null)}
+          variant="sheet"
+          size="xl"
+          labelledBy="apps-detail-title"
+          className="h-dvh sm:h-[92dvh] flex flex-col"
+        >
+          {selectedApp && (
+            <div className="flex flex-col h-full bg-white">
               {/* Modal Header */}
-              <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4 sticky top-0 bg-white z-10">
+              <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4 bg-white shrink-0">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
                     Application Details
                   </p>
-                  <h2 className="mt-1 text-2xl font-bold text-slate-900">
+                  <h2 id="apps-detail-title" className="mt-1 text-2xl font-bold text-slate-900">
                     {selectedApp.applicantName}
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500">{selectedApp.email}</p>
+                  <p className="mt-1 text-sm text-slate-600">{selectedApp.email}</p>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setSelectedApp(null)}
-                  className="rounded-full p-2 text-slate-500 hover:bg-slate-100"
+                  aria-label="Close application details"
+                  className="icon-hit-target rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <X size={24} />
+                  <X size={24} aria-hidden="true" />
                 </button>
               </div>
 
               {/* Modal Content */}
-              <div className="p-6 space-y-6 h-[calc(100vh-96px)] overflow-y-auto">
+              <div className="p-6 space-y-6 flex-1 overflow-y-auto">
                 {/* Application Information */}
                 <section className="rounded-2xl bg-slate-50 p-5 border border-slate-200">
                   <h3 className="font-semibold text-slate-900 mb-4">Application Information</h3>
@@ -393,10 +410,10 @@ export default function AdminApplications() {
                           href={val}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-2 p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition"
+                          className="flex min-h-11 items-center gap-2 p-3 bg-blue-50 rounded-xl hover:bg-blue-100 transition"
                         >
-                          <FileText className="w-4 h-4 text-blue-600" />
-                          <span className="text-sm font-medium text-blue-600 truncate">
+                          <FileText className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
+                          <span className="text-sm font-medium text-blue-700 truncate">
                             {doc.label}
                           </span>
                         </a>
@@ -408,12 +425,12 @@ export default function AdminApplications() {
                 {/* Warning for Under Review */}
                 {selectedApp.form_status === "Under Review" && (
                   <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 flex gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-amber-900 mb-1">
                         Application Under Review
                       </p>
-                      <p className="text-sm text-amber-800">
+                      <p className="text-sm text-amber-800 max-w-prose">
                         This application is currently being reviewed by the verification team.
                       </p>
                     </div>
@@ -422,10 +439,11 @@ export default function AdminApplications() {
               </div>
 
               {/* Modal Footer */}
-              <div className="border-t border-slate-200 px-6 py-4 flex justify-end gap-3">
+              <div className="border-t border-slate-200 px-6 py-4 safe-bottom flex justify-end gap-3 shrink-0 bg-white">
                 <button
+                  type="button"
                   onClick={() => setSelectedApp(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition"
+                  className="min-h-11 px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition"
                 >
                   Close
                 </button>
@@ -433,15 +451,15 @@ export default function AdminApplications() {
                   href={`/form/civilstatus/${selectedApp.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-600 transition flex items-center gap-2"
+                  className="min-h-11 px-4 py-2 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 transition flex items-center gap-2"
                 >
-                  <Eye size={16} />
+                  <Eye size={16} aria-hidden="true" />
                   Full Review
                 </a>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
       </div>
     </main>
   );

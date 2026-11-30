@@ -1,11 +1,7 @@
-"use client";
-
-import { useEffect } from "react";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { GoogleOAuthProvider } from "@react-oauth/google";
-import { AuthProvider } from "@/context/AuthContext";
-import InstallPrompt from "@/components/common/InstallPrompt";
+import ClientProviders from "@/components/shared/ClientProviders";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,43 +18,28 @@ const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
 });
 
-function PwaMeta() {
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+export const metadata: Metadata = {
+  title: {
+    default: "LCCB ETEEAP Portal",
+    template: "%s | LCCB ETEEAP",
+  },
+  description:
+    "La Consolacion College Bacolod ETEEAP Online Application and Alumni System",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ETEEAP",
+  },
+};
 
-    const manifest = document.createElement("link");
-    manifest.rel = "manifest";
-    manifest.href = "/manifest.json";
-    document.head.appendChild(manifest);
-
-    const themeColor = document.createElement("meta");
-    themeColor.name = "theme-color";
-    themeColor.content = "#1e3a5f";
-    document.head.appendChild(themeColor);
-
-    const appleCapable = document.createElement("meta");
-    appleCapable.name = "mobile-web-app-capable";
-    appleCapable.content = "yes";
-    document.head.appendChild(appleCapable);
-
-    const appleStatusBar = document.createElement("meta");
-    appleStatusBar.name = "apple-mobile-web-app-status-bar-style";
-    appleStatusBar.content = "black-translucent";
-    document.head.appendChild(appleStatusBar);
-
-    const appleTitle = document.createElement("meta");
-    appleTitle.name = "apple-mobile-web-app-title";
-    appleTitle.content = "ETEEAP";
-    document.head.appendChild(appleTitle);
-
-    const sw = navigator.serviceWorker;
-    if (sw && !sw.controller) {
-      sw.register("/sw.js").catch(() => {});
-    }
-  }, []);
-
-  return null;
-}
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#1e3a5f",
+  colorScheme: "light",
+};
 
 export default function RootLayout({
   children,
@@ -71,13 +52,13 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${playfairDisplay.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <PwaMeta />
-        <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
-        </GoogleOAuthProvider>
-        <InstallPrompt />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <ClientProviders>{children}</ClientProviders>
       </body>
     </html>
   );

@@ -1,7 +1,9 @@
-"use client";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import InteriorPage from "@/components/shared/InteriorPage";
 import { ApplicationStatus } from "@/components/form";
+
+export const metadata: Metadata = { title: "Application Status" };
 
 export default function ApplicationStatusPage() {
   return (

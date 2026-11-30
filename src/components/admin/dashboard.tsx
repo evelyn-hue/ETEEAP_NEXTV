@@ -13,6 +13,7 @@ import StaggerContainer from "@/components/shared/StaggerContainer";
 import StaggerItem from "@/components/shared/StaggerItem";
 import Reveal from "@/components/shared/Reveal";
 import Skeleton from "@/components/shared/Skeleton";
+import Combobox from "@/components/shared/Combobox";
 
 import {
   Bar,
@@ -149,115 +150,110 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-section-warm">
+    <main className="min-h-screen bg-section-warm">
 
       <div className="p-4 sm:p-6">
 
         {/* Page Header */}
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Overview</p>
-          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">Enrollment and Reports Overview</p>
+          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-600">Enrollment and Reports Overview</p>
         </div>
 
         {/* FILTERS */}
         <div className="mb-6 flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Course
-            </span>
-            <select
+          <div className="min-w-[260px] flex-1 sm:flex-initial">
+            <Combobox
+              label="Course filter"
+              options={supportedPrograms.map((course) => ({
+                value: course,
+                label: `${getCourseAbbrev(course)} — ${course}`,
+              }))}
               value={courseFilter}
-              onChange={(e) => setCourseFilter(e.target.value)}
-              className="bg-transparent text-sm font-medium text-slate-900 outline-none"
-            >
-              <option value="">All Courses</option>
-              {supportedPrograms.map((course) => (
-                <option key={course} value={course}>
-                  {getCourseAbbrev(course)} — {course}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Year
-            </span>
-            <select
-              value={yearFilter}
-              onChange={(e) => setYearFilter(e.target.value)}
-              className="bg-transparent text-sm font-medium text-slate-900 outline-none"
-            >
-              <option value="">All Years</option>
-              {yearOptions.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* LOADING */}
-        {loading && (
-          <div className="mb-8 grid gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-24 rounded-xl bg-surface-muted animate-pulse" />
-            ))}
+              onChange={setCourseFilter}
+              placeholder="All Courses"
+              emptyOptionLabel="All Courses"
+            />
           </div>
-        )}
+
+          <div className="min-w-[170px]">
+            <Combobox
+              label="Academic year filter"
+              options={yearOptions}
+              value={yearFilter}
+              onChange={setYearFilter}
+              placeholder="All Years"
+              emptyOptionLabel="All Years"
+            />
+          </div>
+        </div>
 
         {/* STATS */}
-        <Reveal>
-        <div className="mb-8 grid gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+        {loading ? (
+          <div className="mb-8 grid gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/40 space-y-3">
+                <Skeleton className="w-10 h-10 rounded-xl" />
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-7 w-16" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Reveal>
+            <div className="mb-8 grid gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+              <StatCard
+                icon={<FiFileText />}
+                label="Total Applicants"
+                value={statistics.totalApplications}
+                color="blue"
+              />
 
-          <StatCard
-            icon={<FiFileText />}
-            label="Total Applicants"
-            value={statistics.totalApplications}
-            color="blue"
-          />
+              <StatCard
+                icon={<FiClock />}
+                label="Pending Review"
+                value={statistics.pendingReview}
+                color="yellow"
+              />
 
-          <StatCard
-            icon={<FiClock />}
-            label="Pending Review"
-            value={statistics.pendingReview}
-            color="yellow"
-          />
+              <StatCard
+                icon={<FiCheckCircle />}
+                label="Approved"
+                value={statistics.approved}
+                color="green"
+              />
 
-          <StatCard
-            icon={<FiCheckCircle />}
-            label="Approved"
-            value={statistics.approved}
-            color="green"
-          />
+              <StatCard
+                icon={<FiUsers />}
+                label="Verified Alumni"
+                value={statistics.verifiedAlumni}
+                color="purple"
+              />
 
-          <StatCard
-            icon={<FiClock />}
-            label="Pending Alumni"
-            value={statistics.pendingAlumni}
-            color="yellow"
-          />
-
-          <StatCard
-            icon={<FiUsers />}
-            label="Verified Alumni"
-            value={statistics.verifiedAlumni}
-            color="purple"
-          />
-
-          <StatCard
-            icon={<FiUsers />}
-            label="Total Alumni"
-            value={statistics.totalAlumni}
-            color="teal"
-          />
-        </div>
-        </Reveal>
+              <StatCard
+                icon={<FiUsers />}
+                label="Total Alumni"
+                value={statistics.totalAlumni}
+                color="teal"
+              />
+            </div>
+          </Reveal>
+        )}
 
         {/* CHARTS */}
-        {!loading && <div className="mb-8 grid gap-6 lg:grid-cols-2">
+        {loading ? (
+          <div className="mb-8 grid gap-6 lg:grid-cols-2">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30 space-y-4">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-6 w-44" />
+                <Skeleton className="h-72 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mb-8 grid gap-6 lg:grid-cols-2">
 
           {/* COURSE */}
           <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
@@ -270,7 +266,7 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={courseData}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="course" />
+                  <XAxis dataKey="course" tick={false} tickLine={false} height={8} />
                   <YAxis />
                   <Tooltip
                     content={({ active, payload }) => {
@@ -285,12 +281,12 @@ export default function Dashboard() {
                       return (
                         <div className="rounded-xl bg-white p-3 shadow-lg border border-slate-200">
                           <p className="font-semibold text-slate-900">{shortLabel}</p>
-                          <p className="text-xs text-slate-500">Last updated: {formattedDate}</p>
+                          <p className="text-xs text-slate-600 tabular-nums">Last updated: {formattedDate}</p>
                           {payload.map((entry) => {
                             const label = String(entry.name ?? entry.dataKey ?? "");
 
                             return (
-                              <p key={String(entry.dataKey)} className="text-sm text-slate-700">
+                              <p key={String(entry.dataKey)} className="text-sm text-slate-700 tabular-nums">
                                 <span className="font-semibold">{label}:</span> {entry.value}
                               </p>
                             );
@@ -336,8 +332,8 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </div>
           </div>
-        </div>
-        }
+          </div>
+        )}
 
         {/* ACTIVITY TABLE */}
         <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/30 overflow-hidden">
@@ -363,26 +359,32 @@ export default function Dashboard() {
                   {activities.map((a) => (
                     <StaggerItem key={a.id}>
                       <div className="bg-slate-50 rounded-lg p-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className={`font-semibold text-xs ${getActionColor(a.actions || "")}`}>{a.actions || "-"}</span>
-                          <span className="text-xs text-slate-400">{new Date(a.created_at).toLocaleString()}</span>
+                          <span className="text-xs text-slate-600 tabular-nums">{new Date(a.created_at).toLocaleString()}</span>
                         </div>
-                        <p className="text-xs mt-1 text-slate-600">{a.details || "-"}</p>
-                        <p className="text-xs mt-1 text-slate-400">{a.user || "-"}</p>
+                        <p className="text-xs mt-1 text-slate-700 max-w-prose">{a.details || "-"}</p>
+                        <p className="text-xs mt-1 text-slate-600">{a.user || "-"}</p>
                       </div>
                     </StaggerItem>
                   ))}
                 </div>
 
                 {/* Desktop table */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  className="hidden md:block table-scroll-region max-h-[28rem] overflow-y-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Recent activities table"
+                >
                   <table className="w-full">
+                    <caption className="sr-only">Recent system activities</caption>
                     <thead>
-                      <tr className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-50">
-                        <th className="px-5 py-3">User</th>
-                        <th className="px-5 py-3">Action</th>
-                        <th className="px-5 py-3">Details</th>
-                        <th className="px-5 py-3">Time</th>
+                      <tr className="sticky top-0 z-10 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider bg-slate-50">
+                        <th scope="col" className="px-5 py-3">User</th>
+                        <th scope="col" className="px-5 py-3">Action</th>
+                        <th scope="col" className="px-5 py-3">Details</th>
+                        <th scope="col" className="px-5 py-3">Time</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -394,10 +396,10 @@ export default function Dashboard() {
                             visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.25, 0.1, 0.25, 1] } },
                           }}
                           className="border-t border-slate-100 hover:bg-blue-50/40 transition-colors">
-                            <td className="px-5 py-3.5 text-sm text-slate-700">{a.user}</td>
+                            <td className="px-5 py-3.5 text-sm text-slate-800">{a.user}</td>
                             <td className={`px-5 py-3.5 text-sm font-medium ${getActionColor(a.actions || "")}`}>{a.actions}</td>
-                            <td className="px-5 py-3.5 text-sm text-slate-500">{a.details || "-"}</td>
-                            <td className="px-5 py-3.5 text-sm text-slate-400 whitespace-nowrap">{new Date(a.created_at).toLocaleString()}</td>
+                            <td className="px-5 py-3.5 text-sm text-slate-600 max-w-prose">{a.details || "-"}</td>
+                            <td className="px-5 py-3.5 text-sm text-slate-600 whitespace-nowrap tabular-nums">{new Date(a.created_at).toLocaleString()}</td>
                           </motion.tr>
                       ))}
                     </tbody>
@@ -409,7 +411,7 @@ export default function Dashboard() {
 
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -456,8 +458,8 @@ function StatCard({
       <div className={`inline-flex items-center justify-center w-10 h-10 rounded-xl ${accentColors[color].icon}`}>
         {icon}
       </div>
-      <p className="text-slate-500 text-xs font-medium mt-4 uppercase tracking-wider">{label}</p>
-      <p className="text-2xl font-bold text-slate-900 mt-0.5"><AnimatedStat value={value} /></p>
+      <p className="text-slate-600 text-xs font-medium mt-4 uppercase tracking-wider">{label}</p>
+      <p className="text-2xl font-bold text-slate-900 mt-0.5 tabular-nums"><AnimatedStat value={value} /></p>
     </motion.div>
   );
 }

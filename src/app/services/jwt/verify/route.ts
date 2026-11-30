@@ -15,20 +15,33 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { data: userData, error } = await supabaseServer
+    let { data: userData, error } = await supabaseServer
       .from("auth")
-      .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, email_verified")
+      .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, email_verified, user_type, industry, company_name, sex, is_business_owner")
       .eq("email", verifiedUser.email)
       .maybeSingle();
+
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+      ({ data: userData, error } = await supabaseServer
+        .from("auth")
+        .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, email_verified")
+        .eq("email", verifiedUser.email)
+        .maybeSingle());
+    }
 
     if (error || !userData) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }
 
+    const userRecord = userData as Record<string, unknown>;
+    const dbUserType = typeof userRecord.user_type === "string" ? userRecord.user_type.toLowerCase() : "";
+
     const role =
       userData.email.toLowerCase() === "admin@admin.com"
         ? "admin"
-        : verifiedUser.role || "applicant";
+        : dbUserType === "alumni"
+          ? "alumni"
+          : verifiedUser.role || "applicant";
 
     const payload = {
       ...userData,
