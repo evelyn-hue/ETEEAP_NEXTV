@@ -11,11 +11,19 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const { data, error } = await supabaseServer
+    let { data, error } = await supabaseServer
       .from("auth")
-      .select("id, email, phone, civil_status, fullName, profilePicture, otp_code, otp_expires_at")
+      .select("id, email, phone, civil_status, fullName, profilePicture, otp_code, otp_expires_at, user_type")
       .eq("email", cleanEmail)
       .single();
+
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message))) {
+      ({ data, error } = await supabaseServer
+        .from("auth")
+        .select("id, email, phone, civil_status, fullName, profilePicture, otp_code, otp_expires_at")
+        .eq("email", cleanEmail)
+        .single());
+    }
 
     if (error || !data) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
@@ -34,7 +42,10 @@ export async function POST(req: NextRequest) {
       .update({ email_verified: true, otp_code: null, otp_expires_at: null })
       .eq("email", cleanEmail);
 
-    const final_data = { data: [{ id: data.id, email: data.email, phone: data.phone, civil_status: data.civil_status, fullName: data.fullName, profilePicture: data.profilePicture }] };
+    const dbUserType = String((data as Record<string, unknown>).user_type ?? "").toLowerCase();
+    const role = cleanEmail === "admin@admin.com" ? "admin" : dbUserType === "alumni" ? "alumni" : "applicant";
+
+    const final_data = { data: [{ id: data.id, email: data.email, phone: data.phone, civil_status: data.civil_status, fullName: data.fullName, profilePicture: data.profilePicture, role }] };
     const token = jwt.sign({ final_data }, process.env.JWT_SECRET || "", { expiresIn: "30d" });
 
     const cookieStore = await cookies();

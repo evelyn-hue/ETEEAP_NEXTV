@@ -21,15 +21,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { data: dbUser } = await supabaseServer
+  let { data: dbUser } = await supabaseServer
     .from("auth")
-    .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status")
+    .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status, user_type")
     .eq("email", user.email)
     .maybeSingle();
 
   if (!dbUser) {
+    ({ data: dbUser } = await supabaseServer
+      .from("auth")
+      .select("id, email, phone, civil_status, fullName, profilePicture, applicant_status")
+      .eq("email", user.email)
+      .maybeSingle());
+  }
+
+  if (!dbUser) {
     return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
   }
+
+  const dbUserType = String((dbUser as Record<string, unknown>).user_type ?? "").toLowerCase();
+  const resolvedRole =
+    dbUser.email.toLowerCase() === "admin@admin.com"
+      ? "admin"
+      : dbUserType === "alumni"
+        ? "alumni"
+        : user.role || "applicant";
 
   const token = createToken({
     id: dbUser.id,
@@ -39,7 +55,7 @@ export async function POST(req: NextRequest) {
     civil_status: dbUser.civil_status,
     profilePicture: dbUser.profilePicture,
     applicant_status: dbUser.applicant_status,
-    role: user.role,
+    role: resolvedRole,
   });
 
   await setAuthCookie(token);
