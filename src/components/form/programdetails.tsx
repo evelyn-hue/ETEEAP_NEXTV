@@ -378,7 +378,9 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
       </Link>
 
       <SectionEyebrow className="text-center">Application</SectionEyebrow>
-      <SectionHeading>Apply for {programName}</SectionHeading>
+      <SectionHeading>
+        {programName ? `Apply for ${programName}` : "ETEEAP Program Application"}
+      </SectionHeading>
       <p className="text-center text-sm text-slate-600 mb-6">
         Applicant: {applicantName || "Unnamed user"}
       </p>

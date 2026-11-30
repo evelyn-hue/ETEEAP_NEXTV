@@ -193,7 +193,7 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
   const hasAcademicDetails = showPrograms || showGradYear || showAwards;
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12 space-y-6">
+    <div className="max-w-4xl mx-auto px-6 pt-24 pb-12 space-y-6">
       <div>
         <Link
           href="/alumni"
