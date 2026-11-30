@@ -5,10 +5,17 @@ import jwt from "jsonwebtoken";
 
 export async function POST(req: NextRequest) {
   try {
-    const { token, password } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+    const { token, password } = body as { token?: unknown; password?: unknown };
 
-    if (!token || !password) {
+    if (typeof token !== "string" || !token.trim() || typeof password !== "string" || !password) {
       return NextResponse.json({ success: false, error: "Token and new password are required" }, { status: 400 });
+    }
+    if (password.length < 6) {
+      return NextResponse.json({ success: false, error: "Password must be at least 6 characters" }, { status: 400 });
     }
 
     let decoded: { email?: string };

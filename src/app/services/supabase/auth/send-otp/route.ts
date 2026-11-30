@@ -8,8 +8,12 @@ function generateOtp() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { email } = await req.json();
-    if (!email) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+    const { email } = body as { email?: unknown };
+    if (typeof email !== "string" || !email.trim()) {
       return NextResponse.json({ success: false, error: "Email is required" }, { status: 400 });
     }
 
