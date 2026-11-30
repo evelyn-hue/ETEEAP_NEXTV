@@ -5,8 +5,12 @@ import { cookies } from "next/headers";
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, otp } = await req.json();
-    if (!email || !otp) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+    const { email, otp } = body as { email?: unknown; otp?: unknown };
+    if (typeof email !== "string" || !email.trim() || !otp) {
       return NextResponse.json({ success: false, error: "Email and OTP are required" }, { status: 400 });
     }
 

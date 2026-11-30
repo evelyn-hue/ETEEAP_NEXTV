@@ -10,6 +10,11 @@ function generateOtp() {
 }
 
 export async function POST(req: NextRequest) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+
     const {
         email,
         phone,
@@ -21,9 +26,14 @@ export async function POST(req: NextRequest) {
         company_name,
         sex,
         is_business_owner,
-    } = await req.json();
+    } = body as Record<string, unknown>;
 
-    if (!email) return NextResponse.json({ success: false, error: "Email Not Exist" }, { status: 404 });
+    if (typeof email !== "string" || !email.trim()) {
+        return NextResponse.json({ success: false, error: "Email is required" }, { status: 400 });
+    }
+    if (typeof password !== "string" || password.length < 6) {
+        return NextResponse.json({ success: false, error: "Password must be at least 6 characters" }, { status: 400 });
+    }
 
     const cleanEmail = email.trim().toLowerCase();
     const normalizedUserType = String(user_type || "").toLowerCase() === "alumni" ? "alumni" : "applicant";
