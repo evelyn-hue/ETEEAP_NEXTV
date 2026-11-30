@@ -29,6 +29,7 @@ import {
   VERIFICATION_STATUS_META,
   normalizeVerificationStatus,
   mergePrivacySettings,
+  sanitizeHttpUrl,
 } from "@/lib/alumni";
 
 type LegacyWorkExperience = {
@@ -177,13 +178,17 @@ export default function AdminAlumni() {
     isGraduateNow: boolean;
   }>({ show: false, action: "", alumniId: "", fullName: "", isGraduateNow: false });
   const [importing, setImporting] = useState(false);
+  const [modalFeedback, setModalFeedback] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchAlumni();
   }, []);
 
-  const fetchAlumni = async () => {
+  const fetchAlumni = async (showSuccessToast = true) => {
     setFetching(true);
     try {
       const result = await Fetch_to("/services/supabase/alumni_profiles/retrieve-all", {});
@@ -198,11 +203,13 @@ export default function AdminAlumni() {
           privacy_settings: mergePrivacySettings(item.privacy_settings),
         }));
         setAlumni(normalized);
-        setToast({
-          message: `Loaded ${normalized.length} alumni profiles`,
-          type: "success",
-        });
-        setTimeout(() => setToast(null), 3000);
+        if (showSuccessToast) {
+          setToast({
+            message: `Loaded ${normalized.length} alumni profiles`,
+            type: "success",
+          });
+          setTimeout(() => setToast(null), 3000);
+        }
       } else {
         const errorMsg = result.message || "Unknown error";
         console.error("Failed to fetch alumni:", errorMsg);
@@ -247,7 +254,7 @@ export default function AdminAlumni() {
           message: `Imported ${summary.imported}, skipped ${summary.skipped} duplicate${summary.errors?.length ? `, ${summary.errors.length} error(s)` : ""}`,
           type: "success",
         });
-        await fetchAlumni();
+        await fetchAlumni(false);
       } else {
         setToast({
           message: `Import failed: ${result?.error || "Unknown error"}`,
@@ -324,6 +331,7 @@ export default function AdminAlumni() {
     setSelectedAlumni(item);
     setAdminRemarks(item.admin_remarks || item.remarks || "");
     setRemarksError("");
+    setModalFeedback(null);
   };
 
   const updateVerificationStatus = async (
@@ -336,6 +344,7 @@ export default function AdminAlumni() {
       return;
     }
     setRemarksError("");
+    setModalFeedback(null);
 
     const prevAlumni = alumni;
     const prevSelected = selectedAlumni;
@@ -371,27 +380,24 @@ export default function AdminAlumni() {
       });
 
       if (result.success) {
-        setToast({
-          message: `Profile marked as ${VERIFICATION_STATUS_META[nextStatus].label}`,
-          type: "success",
-        });
+        const msg = `Profile marked as ${VERIFICATION_STATUS_META[nextStatus].label}`;
+        setModalFeedback({ message: msg, type: "success" });
+        setToast({ message: msg, type: "success" });
         setTimeout(() => setToast(null), 3000);
       } else {
         setAlumni(prevAlumni);
-        setSelectedAlumni(prevSelected);
-        setToast({
-          message: `Failed to update status: ${result.message}`,
-          type: "error",
-        });
+        setSelectedAlumni((cur) => (cur?.id === id ? prevSelected : cur));
+        const msg = `Failed to update status: ${result.message}`;
+        setModalFeedback({ message: msg, type: "error" });
+        setToast({ message: msg, type: "error" });
         setTimeout(() => setToast(null), 3000);
       }
     } catch (error) {
       setAlumni(prevAlumni);
-      setSelectedAlumni(prevSelected);
-      setToast({
-        message: `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
-        type: "error",
-      });
+      setSelectedAlumni((cur) => (cur?.id === id ? prevSelected : cur));
+      const msg = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+      setModalFeedback({ message: msg, type: "error" });
+      setToast({ message: msg, type: "error" });
       setTimeout(() => setToast(null), 3000);
     } finally {
       setUpdatingId(null);
@@ -580,7 +586,7 @@ export default function AdminAlumni() {
               </button>
               <button
                 type="button"
-                onClick={fetchAlumni}
+                onClick={() => fetchAlumni(true)}
                 disabled={fetching}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60 shadow-sm"
               >
@@ -721,7 +727,12 @@ export default function AdminAlumni() {
           <>
             <Reveal>
             <section className="space-y-4 md:hidden">
-              {sortedAlumni.map((item) => (
+              {sortedAlumni.length === 0 ? (
+                <div className="rounded-3xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200/30">
+                  No alumni match the current search.
+                </div>
+              ) : (
+                sortedAlumni.map((item) => (
                 <article
                   key={item.id}
                   className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/30"
@@ -764,7 +775,8 @@ export default function AdminAlumni() {
                     />
                   </div>
                 </article>
-              ))}
+              ))
+              )}
             </section>
             </Reveal>
 
@@ -943,9 +955,9 @@ export default function AdminAlumni() {
                         <div className="mt-4">
                           <p className="text-xs uppercase tracking-wide text-slate-500">Programs</p>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {selectedAlumni.programs.map((item) => (
+                            {selectedAlumni.programs.map((item, idx) => (
                               <span
-                                key={item}
+                                key={`${item}-${idx}`}
                                 className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-800"
                               >
                                 {item}
@@ -956,11 +968,14 @@ export default function AdminAlumni() {
                       )}
                       {selectedAlumni.educational_attainments && selectedAlumni.educational_attainments.length > 0 && (
                         <div className="mt-4">
-                          <p className="text-xs uppercase tracking-wide text-slate-500">Educational Attainment</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs uppercase tracking-wide text-slate-500">Educational Attainment</p>
+                            <PrivacyTag isPrivate={isPriv("educational_attainments")} />
+                          </div>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {selectedAlumni.educational_attainments.map((item) => (
+                            {selectedAlumni.educational_attainments.map((item, idx) => (
                               <span
-                                key={item}
+                                key={`${item}-${idx}`}
                                 className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-800"
                               >
                                 {item}
@@ -1017,6 +1032,10 @@ export default function AdminAlumni() {
                       )}
                     </section>
 
+                    {(Boolean(selectedAlumni.skills?.length) ||
+                      Boolean(selectedAlumni.certificates?.length) ||
+                      Boolean(selectedAlumni.about_me) ||
+                      Boolean(selectedAlumni.linkedin_url)) && (
                     <section className="rounded-2xl bg-slate-50 p-5">
                       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
                         Professional Information
@@ -1029,9 +1048,9 @@ export default function AdminAlumni() {
                             <PrivacyTag isPrivate={isPriv("skills")} />
                           </div>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {selectedAlumni.skills.map((skill) => (
+                            {selectedAlumni.skills.map((skill, idx) => (
                               <span
-                                key={skill}
+                                key={`${skill}-${idx}`}
                                 className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800"
                               >
                                 {skill}
@@ -1048,9 +1067,9 @@ export default function AdminAlumni() {
                             <PrivacyTag isPrivate={isPriv("certificates")} />
                           </div>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {selectedAlumni.certificates.map((item) => (
+                            {selectedAlumni.certificates.map((item, idx) => (
                               <span
-                                key={item}
+                                key={`${item}-${idx}`}
                                 className="rounded-full bg-purple-100 px-3 py-1 text-xs font-medium text-purple-800"
                               >
                                 {item}
@@ -1070,24 +1089,32 @@ export default function AdminAlumni() {
                         </div>
                       )}
 
-                      {selectedAlumni.linkedin_url && (
-                        <div className="mt-4">
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs uppercase tracking-wide text-slate-500">LinkedIn / Portfolio</p>
-                            <PrivacyTag isPrivate={isPriv("linkedin_url")} />
+                      {selectedAlumni.linkedin_url && (() => {
+                        const safeUrl = sanitizeHttpUrl(selectedAlumni.linkedin_url);
+                        return (
+                          <div className="mt-4">
+                            <div className="flex items-center gap-2">
+                              <p className="text-xs uppercase tracking-wide text-slate-500">LinkedIn / Portfolio</p>
+                              <PrivacyTag isPrivate={isPriv("linkedin_url")} />
+                            </div>
+                            {safeUrl ? (
+                              <a
+                                href={safeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline break-all"
+                              >
+                                {safeUrl}
+                                <FiExternalLink size={14} aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <p className="mt-1 text-sm text-slate-600 break-all">{selectedAlumni.linkedin_url}</p>
+                            )}
                           </div>
-                          <a
-                            href={selectedAlumni.linkedin_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline break-all"
-                          >
-                            {selectedAlumni.linkedin_url}
-                            <FiExternalLink size={14} aria-hidden="true" />
-                          </a>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </section>
+                    )}
                   </div>
                 </div>
 
@@ -1141,6 +1168,18 @@ export default function AdminAlumni() {
                     {remarksError && (
                       <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
                         {remarksError}
+                      </p>
+                    )}
+                    {modalFeedback && (
+                      <p
+                        role="status"
+                        className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${
+                          modalFeedback.type === "success"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "bg-red-50 text-red-800 border border-red-200"
+                        }`}
+                      >
+                        {modalFeedback.message}
                       </p>
                     )}
                   </div>

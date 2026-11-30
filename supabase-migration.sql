@@ -35,7 +35,11 @@ ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS profile_picture text;
 
 -- Auth role & profile columns
 ALTER TABLE auth ADD COLUMN IF NOT EXISTS role text DEFAULT 'applicant';
-ALTER TABLE auth ADD COLUMN IF NOT EXISTS profilePicture text;
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS "profilePicture" text;
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS user_type text DEFAULT 'applicant';
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS industry text;
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS company_name text;
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS sex text;
 
 -- Alumni LinkedIn-style profile fields, per-field privacy, & 4-state verification
 ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS username text;
@@ -57,9 +61,14 @@ ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS privacy_settings jsonb DEFA
 ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS admin_remarks text;
 ALTER TABLE alumni_profiles ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
 
+DROP INDEX IF EXISTS alumni_profiles_username_unique_idx;
 CREATE UNIQUE INDEX IF NOT EXISTS alumni_profiles_username_unique_idx
   ON alumni_profiles (lower(username))
-  WHERE username IS NOT NULL AND username <> '';
+  WHERE username IS NOT NULL AND username <> '' AND verification_status <> 'rejected';
+
+-- Migrate legacy status values to 4-state workflow
+UPDATE alumni_profiles SET verification_status = 'verified' WHERE lower(verification_status) = 'approved';
+UPDATE alumni_profiles SET verification_status = 'pending_verification' WHERE lower(verification_status) = 'pending';
 
 -- Verify
 SELECT column_name, data_type FROM information_schema.columns

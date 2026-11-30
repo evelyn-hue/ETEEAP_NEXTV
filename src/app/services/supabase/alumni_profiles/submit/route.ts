@@ -7,6 +7,7 @@ import {
   mergePrivacySettings,
   normalizeAlumniProfile,
   normalizeVerificationStatus,
+  sanitizeHttpUrl,
   WorkExperience,
 } from "@/lib/alumni";
 
@@ -52,7 +53,20 @@ export async function POST(req: NextRequest) {
     const caller = authResult.user;
     const isCallerAdmin = isAdminUser(caller);
 
-    const body = await req.json();
+    if (!isCallerAdmin && String(caller.role ?? "").toLowerCase() === "applicant") {
+      return NextResponse.json(
+        { success: false, error: "Only alumni accounts can submit an alumni profile" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid JSON body" },
+        { status: 400 }
+      );
+    }
 
     const rawEmail = body.email ?? caller.email;
     const normalizedEmail = String(rawEmail ?? "").trim().toLowerCase();
@@ -100,7 +114,18 @@ export async function POST(req: NextRequest) {
     const dateOfBirth =
       String(body.date_of_birth ?? body.birthday ?? "").trim() || null;
     const sex = String(body.sex ?? "").trim() || null;
-    const profilePicture = String(body.profile_picture ?? "").trim() || null;
+    const rawProfilePic = String(body.profile_picture ?? "").trim();
+    const profilePicture = rawProfilePic
+      ? rawProfilePic.startsWith("data:image/")
+        ? rawProfilePic
+        : sanitizeHttpUrl(rawProfilePic)
+      : null;
+    if (rawProfilePic && !profilePicture) {
+      return NextResponse.json(
+        { success: false, error: "Invalid profile picture URL" },
+        { status: 400 }
+      );
+    }
     const location = String(body.location ?? "").trim() || null;
 
     const programs = toCleanStringArray(body.programs ?? body.program);
@@ -119,7 +144,14 @@ export async function POST(req: NextRequest) {
     const skills = toCleanStringArray(body.skills);
     const certificates = toCleanStringArray(body.certificates);
     const aboutMe = String(body.about_me ?? "").trim() || null;
-    const linkedinUrl = String(body.linkedin_url ?? "").trim() || null;
+    const rawLinkedinUrl = String(body.linkedin_url ?? "").trim();
+    const linkedinUrl = rawLinkedinUrl ? sanitizeHttpUrl(rawLinkedinUrl) : null;
+    if (rawLinkedinUrl && !linkedinUrl) {
+      return NextResponse.json(
+        { success: false, error: "LinkedIn or portfolio URL must start with http:// or https://" },
+        { status: 400 }
+      );
+    }
 
     const privacySettings = mergePrivacySettings(body.privacy_settings);
     const visibility = body.visibility === "private" ? "private" : "public";
@@ -127,7 +159,7 @@ export async function POST(req: NextRequest) {
     const { data: existingProfiles, error: lookupError } = await supabaseServer
       .from("alumni_profiles")
       .select("id, verification_status, created_at")
-      .eq("email", normalizedEmail)
+      .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\$&"))
       .order("created_at", { ascending: false });
 
     if (lookupError) {
@@ -138,18 +170,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existingActive = (existingProfiles ?? []).find(
-      (profile) =>
-        normalizeVerificationStatus(profile.verification_status) !== "rejected"
-    );
+    const existingActive =
+      (existingProfiles ?? []).find(
+        (profile) =>
+          normalizeVerificationStatus(profile.verification_status) !== "rejected"
+      ) ?? existingProfiles?.[0];
 
     // Check username uniqueness if provided
     if (username) {
       try {
+        const escapedUsername = username.replace(/[\\%_]/g, "\\$&");
         let usernameQuery = supabaseServer
           .from("alumni_profiles")
           .select("id")
-          .ilike("username", username)
+          .ilike("username", escapedUsername)
+          .neq("verification_status", "rejected")
           .limit(1);
 
         if (existingActive?.id) {
@@ -254,13 +289,16 @@ export async function POST(req: NextRequest) {
       const currentStatus = normalizeVerificationStatus(
         existingActive.verification_status
       );
-      // Re-verification rule: if a verified or needs_revision alumnus updates profile info,
-      // reset verification_status to pending_verification so admin must re-approve.
+      // Re-verification rule: if a verified, needs_revision, or rejected alumnus updates profile info,
+      // reset verification_status to pending_verification and clear stale admin_remarks.
       if (
         !isCallerAdmin &&
-        (currentStatus === "verified" || currentStatus === "needs_revision")
+        (currentStatus === "verified" ||
+          currentStatus === "needs_revision" ||
+          currentStatus === "rejected")
       ) {
         fullPayload.verification_status = "pending_verification";
+        fullPayload.admin_remarks = null;
         baseFallbackPayload.verification_status = "pending_verification";
       }
 
@@ -271,11 +309,21 @@ export async function POST(req: NextRequest) {
         .select();
 
       if (error && isMissingColumnError(error)) {
-        const retry = await supabaseServer
+        let retry = await supabaseServer
           .from("alumni_profiles")
           .update(baseFallbackPayload)
           .eq("id", existingActive.id)
           .select();
+        if (retry.error && isMissingColumnError(retry.error)) {
+          const minimalFallback = { ...baseFallbackPayload };
+          delete minimalFallback.profile_picture;
+          delete minimalFallback.is_graduate;
+          retry = await supabaseServer
+            .from("alumni_profiles")
+            .update(minimalFallback)
+            .eq("id", existingActive.id)
+            .select();
+        }
         data = retry.data;
         error = retry.error;
       }
@@ -316,10 +364,19 @@ export async function POST(req: NextRequest) {
       .select();
 
     if (error && isMissingColumnError(error)) {
-      const retry = await supabaseServer
+      let retry = await supabaseServer
         .from("alumni_profiles")
         .insert([baseFallbackPayload])
         .select();
+      if (retry.error && isMissingColumnError(retry.error)) {
+        const minimalFallback = { ...baseFallbackPayload };
+        delete minimalFallback.profile_picture;
+        delete minimalFallback.is_graduate;
+        retry = await supabaseServer
+          .from("alumni_profiles")
+          .insert([minimalFallback])
+          .select();
+      }
       data = retry.data;
       error = retry.error;
     }

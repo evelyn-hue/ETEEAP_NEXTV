@@ -25,6 +25,7 @@ import {
   isFieldPublic,
   mergePrivacySettings,
   normalizeVerificationStatus,
+  sanitizeHttpUrl,
 } from "@/lib/alumni";
 
 interface AlumniPublicProfileProps {
@@ -37,13 +38,15 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchProfile = async () => {
       setLoading(true);
       setNotFound(false);
       try {
         const result = await Fetch_to("/services/supabase/alumni_profiles/retrieve", {
-          id: decodeURIComponent(id),
+          id,
         });
+        if (cancelled) return;
         if (result.success) {
           const list: AlumniProfile[] = Array.isArray(result.data)
             ? result.data
@@ -62,9 +65,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
           setNotFound(true);
         }
       } catch {
-        setNotFound(true);
+        if (!cancelled) setNotFound(true);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
@@ -74,16 +77,21 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
       setNotFound(true);
       setLoading(false);
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const getInitials = (name: string) => {
     return name
+      .replace(/^@/, "")
       .split(" ")
       .filter(Boolean)
       .map((n) => n[0])
       .join("")
       .toUpperCase()
-      .slice(0, 2);
+      .slice(0, 2) || "A";
   };
 
   if (loading) {
@@ -171,8 +179,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
     Array.isArray(profile.certificates) &&
     profile.certificates.length > 0;
   const showAbout = isFieldPublic(privacy, "about_me") && Boolean(profile.about_me);
+  const safeLinkedinUrl = sanitizeHttpUrl(profile.linkedin_url);
   const showLinkedin =
-    isFieldPublic(privacy, "linkedin_url") && Boolean(profile.linkedin_url);
+    isFieldPublic(privacy, "linkedin_url") && Boolean(safeLinkedinUrl);
 
   const displayName = showFullName
     ? profile.full_name
@@ -223,9 +232,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Verified Alumni</span>
               </span>
-              {showLinkedin && profile.linkedin_url && (
+              {showLinkedin && safeLinkedinUrl && (
                 <a
-                  href={profile.linkedin_url}
+                  href={safeLinkedinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
@@ -242,7 +251,7 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
               <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">
                 {displayName}
               </h1>
-              {showUsername && (profile.username || profile.nickname) && (
+              {showFullName && showUsername && (profile.username || profile.nickname) && (
                 <span className="text-sm text-slate-500 font-medium">
                   @{profile.username || profile.nickname}
                 </span>
@@ -311,7 +320,7 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
                   {work.industry_category ? ` · ${work.industry_category}` : ""}
                 </p>
                 <p className="text-xs text-slate-500 tabular-nums">
-                  {work.start_date} – {work.end_date || "Present"}
+                  {[work.start_date, work.end_date || "Present"].filter(Boolean).join(" – ")}
                 </p>
                 {work.description && (
                   <p className="text-sm text-slate-600 pt-1 leading-relaxed">
@@ -337,9 +346,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
             </p>
             {showPrograms && (
               <div className="flex flex-wrap gap-2">
-                {profile.programs.map((prog) => (
+                {profile.programs.map((prog, idx) => (
                   <span
-                    key={prog}
+                    key={`${prog}-${idx}`}
                     className="bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-full text-xs font-semibold"
                   >
                     {prog}
@@ -370,9 +379,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
             <h2 className="text-lg font-bold text-slate-900 font-display">Skills</h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            {profile.skills.map((skill) => (
+            {profile.skills.map((skill, idx) => (
               <span
-                key={skill}
+                key={`${skill}-${idx}`}
                 className="bg-slate-100 text-slate-800 border border-slate-200 px-3 py-1.5 rounded-full text-sm font-medium"
               >
                 {skill}
@@ -392,9 +401,9 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
             </h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            {profile.certificates.map((cert) => (
+            {profile.certificates.map((cert, idx) => (
               <span
-                key={cert}
+                key={`${cert}-${idx}`}
                 className="bg-blue-50 text-blue-900 border border-blue-200 px-3 py-1.5 rounded-full text-sm font-medium"
               >
                 {cert}

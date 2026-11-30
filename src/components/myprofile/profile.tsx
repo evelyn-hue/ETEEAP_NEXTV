@@ -8,7 +8,6 @@ import Fetch_to from "@/utilities/Fetch_to";
 import Fetch_toFile from "@/utilities/Fetch_toFile";
 import api_link from "@/config/api_link.json";
 import { useAuth } from "@/context/AuthContext";
-import imgSrc from "@/config/img_src.json";
 import SectionEyebrow from "@/components/shared/SectionEyebrow";
 import Reveal from "@/components/shared/Reveal";
 import Modal from "@/components/shared/Modal";
@@ -54,6 +53,10 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
   const [companyName, setCompanyName] = useState("");
 
   useEffect(() => {
+    if (!authLoading && !isLoggedIn) {
+      router.replace("/auth/signin?next=/myprofile");
+      return;
+    }
     if (!authLoading && isLoggedIn && role === "alumni") {
       router.replace("/alumni/alumniform");
     }
@@ -130,19 +133,23 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
       );
 
       if (result.success) {
-        const newPictureUrl = result.data.profilePictureUrl;
-        setPreview(newPictureUrl);
+        const newPictureUrl =
+          result.data?.data?.profilePictureUrl ??
+          result.data?.profilePictureUrl;
+        if (newPictureUrl) {
+          setPreview(newPictureUrl);
+        }
         setSuccessMessage("Profile picture updated successfully!");
         await refreshAuth();
         setTimeout(() => setSuccessMessage(""), 3000);
       } else {
         setErrorMessage(result.message || "Failed to upload profile picture");
-        setPreview(authProfilePicture || imgSrc.heroImage);
+        setPreview(authProfilePicture || "");
       }
     } catch (err) {
       console.error("Upload error:", err);
       setErrorMessage("Failed to upload profile picture");
-      setPreview(authProfilePicture || imgSrc.heroImage);
+      setPreview(authProfilePicture || "");
     } finally {
       setIsUploadingPicture(false);
       URL.revokeObjectURL(temporaryUrl);
@@ -155,7 +162,7 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
       return;
     }
 
-    if (!/^[0-9]{11}$/.test(phone)) {
+    if (phone.trim() && !/^[0-9]{11}$/.test(phone.trim())) {
       setPhoneError("Phone number must be exactly 11 digits.");
       setIsSaving(false);
       return;
@@ -218,7 +225,7 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
     setShowSignOutConfirm(false);
   };
 
-  if (authLoading || (isLoggedIn && role === "alumni")) {
+  if (authLoading || !isLoggedIn || (isLoggedIn && role === "alumni")) {
     return (
       <div className="mx-auto max-w-4xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:p-8 space-y-6">
         <div className="flex items-center gap-6">
@@ -472,7 +479,13 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
           {isEditing && (
             <button
               type="button"
-              onClick={() => setIsEditing(false)}
+              onClick={() => {
+                setFullName(authFullName || "");
+                setPhone(authPhone || "");
+                setCivilStatus(authCivilStatus || "");
+                setPhoneError("");
+                setIsEditing(false);
+              }}
               className="mt-4 min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel

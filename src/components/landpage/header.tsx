@@ -28,6 +28,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
   const reduced = useReducedMotion();
   const headerId = useId();
   const {
+    email: contextEmail,
     profilePicture,
     isLoggedIn,
     logout,
@@ -35,6 +36,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
     role,
     loading: authLoading,
   } = useAuth();
+  const effectiveEmail = email || contextEmail;
   const profileHref = role === "alumni" ? "/alumni/alumniform" : "/myprofile";
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -97,13 +99,13 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
   }, [profileOpen, notificationOpen]);
 
   const fetchNotifications = async () => {
-    if (!email) return;
+    if (!effectiveEmail) return;
     setNotificationsLoading(true);
     setNotificationError("");
 
     const response = await Fetch_to("/services/supabase/activity_logs", {
       mode: "list",
-      user: email,
+      user: effectiveEmail,
       page: 1,
       limit: 5,
     });
@@ -122,10 +124,10 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
   };
 
   useEffect(() => {
-    if (showProfile && email) {
+    if (isLoggedIn && effectiveEmail) {
       void fetchNotifications();
     }
-  }, [showProfile, email]);
+  }, [isLoggedIn, effectiveEmail]);
 
   const handleProfileClick = () => {
     setProfileOpen((prev) => !prev);
@@ -231,7 +233,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
               <Skeleton className="h-9 w-20 rounded-lg" />
               <Skeleton className="h-9 w-9 rounded-full" />
             </div>
-          ) : showProfile && isLoggedIn ? (
+          ) : (showProfile || isLoggedIn) && isLoggedIn ? (
             <>
               <div className="relative inline-block">
                 <button
@@ -242,7 +244,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
                     const nextOpen = !notificationOpen;
                     setNotificationOpen(nextOpen);
                     setProfileOpen(false);
-                    if (nextOpen && email) {
+                    if (nextOpen && effectiveEmail) {
                       void fetchNotifications();
                     }
                   }}
@@ -289,7 +291,9 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
                           notifications.map((notification) => {
                             const href = (() => {
                               const a = String(notification.actions || "").toLowerCase();
-                              if (a.includes("alumni")) return "/alumni";
+                              if (a.includes("alumni")) return "/alumni/alumniform";
+                              if (a.includes("update profile")) return profileHref;
+                              if (a.includes("remind admin")) return "/admin";
                               if (a.includes("draft") || a.includes("deleted")) return "/form/draft";
                               return "/form/applicationstatus";
                             })();
@@ -386,26 +390,30 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
                         >
                           Account Info
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            router.push("/form/applicationstatus");
-                            setProfileOpen(false);
-                          }}
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                        >
-                          My Application
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            router.push("/form/draft");
-                            setProfileOpen(false);
-                          }}
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                        >
-                          Drafts
-                        </button>
+                        {!isAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                router.push("/form/applicationstatus");
+                                setProfileOpen(false);
+                              }}
+                              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                            >
+                              My Application
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                router.push("/form/draft");
+                                setProfileOpen(false);
+                              }}
+                              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                            >
+                              Drafts
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={async () => {

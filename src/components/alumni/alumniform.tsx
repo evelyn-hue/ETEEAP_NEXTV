@@ -33,6 +33,7 @@ import {
   type VerificationStatus,
   type WorkExperience,
   DEFAULT_PRIVACY_SETTINGS,
+  sanitizeHttpUrl,
   GRADUATION_YEAR_OPTIONS,
   VERIFICATION_STATUS_META,
   computeFullName,
@@ -478,12 +479,8 @@ export default function JoinAlumniPage() {
     if (!lastName.trim()) return "Last Name is required.";
     if (!program.trim()) return "Program is required.";
     if (!graduationYear.trim()) return "Graduation Year is required.";
-    if (linkedinUrl.trim()) {
-      try {
-        new URL(linkedinUrl.trim());
-      } catch {
-        return "Please enter a valid LinkedIn or Portfolio URL (including https://).";
-      }
+    if (linkedinUrl.trim() && !sanitizeHttpUrl(linkedinUrl.trim())) {
+      return "Please enter a valid LinkedIn or Portfolio URL starting with http:// or https://.";
     }
     return "";
   };

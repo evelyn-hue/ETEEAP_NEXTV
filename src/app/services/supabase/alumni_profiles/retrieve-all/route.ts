@@ -16,11 +16,11 @@ export async function POST(req: NextRequest) {
       .select("*")
       .order("created_at", { ascending: false });
 
-    // Public/non-admin callers only get verified alumni
+    // Public/non-admin callers only get verified, non-private alumni
     if (!isCallerAdmin) {
       query = query
         .eq("verification_status", "verified")
-        .neq("visibility", "private");
+        .or("visibility.is.null,visibility.neq.private");
     }
 
     const { data, error } = await query;

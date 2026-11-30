@@ -38,10 +38,12 @@ export default function AlumniFeedPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
-    if (authLoading || !authEmail) {
-      if (!authEmail) setCheckingAlumniStatus(false);
+    if (authLoading) return;
+    if (!authEmail) {
+      setCheckingAlumniStatus(false);
       return;
     }
     const checkExisting = async () => {
@@ -71,6 +73,7 @@ export default function AlumniFeedPage() {
   useEffect(() => {
     const fetchAlumni = async () => {
       setLoading(true);
+      setFetchError("");
       try {
         const result = await Fetch_to("/services/supabase/alumni_profiles/retrieve-all", {});
         const alumniData: AlumniProfile[] = result.data?.data || result.data || [];
@@ -81,9 +84,12 @@ export default function AlumniFeedPage() {
               person.visibility !== "private"
           );
           setAlumni(verifiedPublic);
+        } else {
+          setFetchError("Unable to load alumni directory right now.");
         }
       } catch (error) {
         console.error("Error fetching alumni:", error);
+        setFetchError("Unable to load alumni directory right now.");
       } finally {
         setLoading(false);
       }
@@ -131,12 +137,13 @@ export default function AlumniFeedPage() {
 
   const getInitials = (name: string) => {
     return name
+      .replace(/^@/, "")
       .split(" ")
       .filter(Boolean)
       .map((n) => n[0])
       .join("")
       .toUpperCase()
-      .slice(0, 2);
+      .slice(0, 2) || "A";
   };
 
   return (
@@ -280,6 +287,10 @@ export default function AlumniFeedPage() {
 
         {loading ? (
           <CardGridSkeleton cards={6} />
+        ) : fetchError ? (
+          <div role="alert" className="text-center py-12 bg-white rounded-xl ring-1 ring-red-200">
+            <p className="text-red-700 font-medium">{fetchError}</p>
+          </div>
         ) : filteredAlumni.length === 0 ? (
           <div className="text-center py-12 bg-white rounded-xl ring-1 ring-slate-200/50">
             <p className="text-slate-600">No alumni profiles found matching your criteria.</p>
@@ -348,7 +359,7 @@ export default function AlumniFeedPage() {
                               aria-hidden="true"
                             />
                           </div>
-                          {showUsername && (person.username || person.nickname) && (
+                          {showName && showUsername && (person.username || person.nickname) && (
                             <p className="text-xs text-slate-500 truncate">
                               @{person.username || person.nickname}
                             </p>
@@ -388,7 +399,7 @@ export default function AlumniFeedPage() {
                               </span>
                             </p>
                           )}
-                          {!person.programs?.length && showYear && person.graduation_year && (
+                          {!(showPrograms && person.programs?.length) && showYear && person.graduation_year && (
                             <p className="text-xs text-slate-500 mt-1 tabular-nums">
                               Class of {person.graduation_year}
                             </p>

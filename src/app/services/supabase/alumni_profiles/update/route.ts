@@ -17,10 +17,23 @@ function isMissingColumnError(error: { code?: string; message?: string } | null)
   return /column .* does not exist|Could not find the .* column/i.test(msg);
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 const VALID_INPUT_STATUSES = new Set<string>([
   ...VERIFICATION_STATUSES,
   "pending",
   "approved",
+  "revision",
 ]);
 
 export async function POST(req: NextRequest) {
@@ -32,14 +45,16 @@ export async function POST(req: NextRequest) {
     const { id, is_graduate, verification_status, admin_remarks, remarks } =
       body;
 
-    if (!id) {
+    if (!id || !UUID_REGEX.test(String(id).trim())) {
       return NextResponse.json(
-        { success: false, error: "ID is required" },
+        { success: false, error: "Valid profile ID is required" },
         { status: 400 }
       );
     }
 
-    const updates: Record<string, unknown> = {};
+    const updates: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
     if (is_graduate !== undefined) {
       updates.is_graduate = Boolean(is_graduate);
     }
@@ -62,34 +77,59 @@ export async function POST(req: NextRequest) {
 
     const resolvedRemarks =
       admin_remarks !== undefined ? admin_remarks : remarks;
-    if (resolvedRemarks !== undefined) {
-      const cleanRemarks =
-        resolvedRemarks === null ? null : String(resolvedRemarks);
-      updates.admin_remarks = cleanRemarks;
-      updates.remarks = cleanRemarks;
+    const cleanRemarks =
+      resolvedRemarks === undefined || resolvedRemarks === null
+        ? null
+        : String(resolvedRemarks).trim() || null;
+
+    if (nextStatus === "needs_revision" && !cleanRemarks) {
+      return NextResponse.json(
+        { success: false, error: "Admin remarks are required when requesting revisions" },
+        { status: 400 }
+      );
     }
 
-    if (Object.keys(updates).length === 0) {
+    if (resolvedRemarks !== undefined) {
+      updates.admin_remarks = cleanRemarks;
+    }
+
+    if (Object.keys(updates).length <= 1) {
       return NextResponse.json(
         { success: false, error: "No fields to update" },
         { status: 400 }
       );
     }
 
+    const cleanId = String(id).trim();
     let { data, error } = await supabaseServer
       .from("alumni_profiles")
       .update(updates)
-      .eq("id", id)
+      .eq("id", cleanId)
       .select();
 
     if (error && isMissingColumnError(error)) {
-      const fallbackUpdates = { ...updates };
-      delete fallbackUpdates.admin_remarks;
-      const retry = await supabaseServer
+      const fallbackUpdates: Record<string, unknown> = { ...updates };
+      delete fallbackUpdates.updated_at;
+      if ("admin_remarks" in fallbackUpdates) {
+        delete fallbackUpdates.admin_remarks;
+        if (cleanRemarks !== null) {
+          fallbackUpdates.remarks = cleanRemarks;
+        }
+      }
+      let retry = await supabaseServer
         .from("alumni_profiles")
         .update(fallbackUpdates)
-        .eq("id", id)
+        .eq("id", cleanId)
         .select();
+
+      if (retry.error && isMissingColumnError(retry.error)) {
+        delete fallbackUpdates.remarks;
+        retry = await supabaseServer
+          .from("alumni_profiles")
+          .update(fallbackUpdates)
+          .eq("id", cleanId)
+          .select();
+      }
       data = retry.data;
       error = retry.error;
     }
@@ -102,22 +142,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Notify user via email if status was updated
-    if (data && data.length > 0 && data[0].email && nextStatus) {
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Alumni profile not found" },
+        { status: 404 }
+      );
+    }
+
+    // Notify user via email and activity log if status was updated
+    if (data[0].email && nextStatus) {
       const statusMeta = VERIFICATION_STATUS_META[nextStatus];
-      const remarkText =
-        typeof resolvedRemarks === "string" && resolvedRemarks.trim()
-          ? ` Remark: ${resolvedRemarks.trim()}`
-          : "";
+      const remarkText = cleanRemarks ? ` Remark: ${cleanRemarks}` : "";
 
       sendStatusEmail(
         data[0].email,
-        data[0].full_name || "Alumni Member",
+        escapeHtml(String(data[0].full_name || "Alumni Member")),
         statusMeta.label,
-        `Your alumni profile status was updated to ${statusMeta.label}.${remarkText}`
+        escapeHtml(`Your alumni profile status was updated to ${statusMeta.label}.${remarkText}`)
       ).catch((err) =>
         console.error("Failed to send alumni status email:", err)
       );
+
+      await supabaseServer.from("act_logs").insert([{
+        user: data[0].email,
+        actions: `${statusMeta.label} Alumni`,
+        details: `Your alumni profile status was updated to ${statusMeta.label}.${remarkText}`,
+      }]).then(() => undefined, () => undefined);
     }
 
     const normalized = (data ?? []).map((row) =>

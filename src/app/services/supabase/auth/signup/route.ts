@@ -79,10 +79,19 @@ export async function POST(req: NextRequest) {
             const { data: userData } = await supabaseServer.from("auth").select("id, email, phone, civil_status, fullName, profilePicture").eq("email", cleanEmail).limit(1);
 
             if (userData?.[0]) {
-                const final_data = { data: userData };
+                const jwtUser = { ...userData[0], role: normalizedUserType };
+                const final_data = { data: [jwtUser] };
                 const token = jwt.sign({ final_data }, process.env.JWT_SECRET || "", { expiresIn: "30d" });
                 const cookieStore = await cookies();
-                cookieStore.set({ name: "token", value: token, httpOnly: true, secure: false, sameSite: "strict", path: "/", maxAge: 60 * 60 * 24 * 30 });
+                cookieStore.set({
+                    name: "token",
+                    value: token,
+                    httpOnly: true,
+                    secure: process.env.NODE_ENV === "production",
+                    sameSite: "strict",
+                    path: "/",
+                    maxAge: 60 * 60 * 24 * 30,
+                });
                 return NextResponse.json({ success: true, token }, { status: 200 });
             }
             return NextResponse.json({ success: true }, { status: 200 });

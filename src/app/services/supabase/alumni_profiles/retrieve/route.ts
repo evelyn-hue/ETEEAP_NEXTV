@@ -55,9 +55,13 @@ async function enrichProfilePicture(
   return profile;
 }
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 async function findByIdOrUsername(
   idOrUsername: string
-): Promise<{ rows: Record<string, unknown>[]; error: string | null }> {
+): Promise<{ rows: Record<string, unknown>[]; error: string | null; matchedByUsername?: boolean }> {
   const clean = idOrUsername.trim();
 
   if (UUID_REGEX.test(clean)) {
@@ -69,30 +73,33 @@ async function findByIdOrUsername(
 
     if (error) return { rows: [], error: error.message };
     if (data && data.length > 0) {
-      return { rows: data as Record<string, unknown>[], error: null };
+      return { rows: data as Record<string, unknown>[], error: null, matchedByUsername: false };
     }
   }
 
-  // Try username column first, fallback to nickname if username column is not migrated
+  const escaped = escapeLikePattern(clean);
+
+  // Try username column first, fallback to nickname if not found or column missing
   const { data: byUsername, error: usernameError } = await supabaseServer
     .from("alumni_profiles")
     .select("*")
-    .ilike("username", clean)
+    .ilike("username", escaped)
     .order("created_at", { ascending: false })
     .limit(1);
 
-  if (!usernameError) {
+  if (!usernameError && byUsername && byUsername.length > 0) {
     return {
-      rows: (byUsername ?? []) as Record<string, unknown>[],
+      rows: byUsername as Record<string, unknown>[],
       error: null,
+      matchedByUsername: true,
     };
   }
 
-  if (isMissingColumnError(usernameError)) {
+  if (!usernameError || isMissingColumnError(usernameError)) {
     const { data: byNickname, error: nicknameError } = await supabaseServer
       .from("alumni_profiles")
       .select("*")
-      .ilike("nickname", clean)
+      .ilike("nickname", escaped)
       .order("created_at", { ascending: false })
       .limit(1);
 
@@ -100,27 +107,18 @@ async function findByIdOrUsername(
     return {
       rows: (byNickname ?? []) as Record<string, unknown>[],
       error: null,
+      matchedByUsername: true,
     };
   }
 
   return { rows: [], error: usernameError.message };
 }
 
-function filterProfilesForCaller(
-  rows: Record<string, unknown>[],
-  caller: AuthUser | null,
-  isAdmin: boolean
-): AlumniProfile[] {
-  const result: AlumniProfile[] = [];
-  for (const row of rows) {
-    const normalized = normalizeAlumniProfile(row);
-    const isOwnerOrAdmin = isOwnerOrAdminForProfile(normalized, caller, isAdmin);
-    if (!isOwnerOrAdmin && normalized.verification_status !== "verified") {
-      continue;
-    }
-    result.push(applyPrivacyFilter(normalized, { isOwnerOrAdmin }));
-  }
-  return result;
+function isPubliclyVisibleProfile(profile: AlumniProfile): boolean {
+  return (
+    profile.verification_status === "verified" &&
+    profile.visibility !== "private"
+  );
 }
 
 export async function GET(req: NextRequest) {
@@ -133,13 +131,15 @@ export async function GET(req: NextRequest) {
     const username = searchParams.get("username");
     const email = searchParams.get("email");
     const status = searchParams.get("status");
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
-    const offset = parseInt(searchParams.get("offset") || "0", 10);
+    const rawLimit = parseInt(searchParams.get("limit") || "50", 10);
+    const rawOffset = parseInt(searchParams.get("offset") || "0", 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, rawLimit), 100) : 50;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
 
     // Single profile lookup by id or username
     if (id || username) {
       const target = (id || username || "").trim();
-      const { rows, error } = await findByIdOrUsername(target);
+      const { rows, error, matchedByUsername } = await findByIdOrUsername(target);
       if (error) {
         return NextResponse.json(
           { success: false, error },
@@ -163,7 +163,11 @@ export async function GET(req: NextRequest) {
         isAdmin
       );
 
-      if (!isOwnerOrAdmin && normalized.verification_status !== "verified") {
+      const usernameIsPrivate =
+        matchedByUsername &&
+        normalized.privacy_settings?.username === "private";
+
+      if (!isOwnerOrAdmin && (!isPubliclyVisibleProfile(normalized) || usernameIsPrivate)) {
         return NextResponse.json(
           { success: false, error: "Alumni profile not found" },
           { status: 404 }
@@ -182,7 +186,20 @@ export async function GET(req: NextRequest) {
       .select("*", { count: "exact" });
 
     if (email) {
-      query = query.eq("email", email.trim().toLowerCase());
+      const cleanLookupEmail = email.trim().toLowerCase();
+      if (!isAdmin && caller?.email?.trim().toLowerCase() !== cleanLookupEmail) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden" },
+          { status: 403 }
+        );
+      }
+      query = query.eq("email", cleanLookupEmail);
+    }
+
+    if (!isAdmin && !email) {
+      query = query
+        .eq("verification_status", "verified")
+        .or("visibility.is.null,visibility.neq.private");
     }
 
     if (status) {
@@ -210,7 +227,7 @@ export async function GET(req: NextRequest) {
     const filtered: AlumniProfile[] = [];
     for (const profile of enriched) {
       const isOwnerOrAdmin = isOwnerOrAdminForProfile(profile, caller, isAdmin);
-      if (!isOwnerOrAdmin && profile.verification_status !== "verified") {
+      if (!isOwnerOrAdmin && !isPubliclyVisibleProfile(profile)) {
         continue;
       }
       filtered.push(applyPrivacyFilter(profile, { isOwnerOrAdmin }));
@@ -253,38 +270,63 @@ export async function POST(req: NextRequest) {
       const adminAuth = await requireAdmin(req);
       if (!adminAuth.ok) return adminAuth.response;
 
-      const normalizedStatus = normalizeVerificationStatus(verification_status);
-      if (!VERIFICATION_STATUSES.includes(normalizedStatus)) {
+      if (!UUID_REGEX.test(String(id).trim())) {
+        return NextResponse.json(
+          { success: false, error: "Invalid profile ID" },
+          { status: 400 }
+        );
+      }
+
+      const cleanInputStatus = String(verification_status).trim().toLowerCase();
+      const allowedRaw = new Set<string>([...VERIFICATION_STATUSES, "pending", "approved", "revision"]);
+      if (!allowedRaw.has(cleanInputStatus)) {
         return NextResponse.json(
           { success: false, error: "Invalid verification status" },
           { status: 400 }
         );
       }
 
+      const normalizedStatus = normalizeVerificationStatus(cleanInputStatus);
       const updateData: Record<string, unknown> = {
         verification_status: normalizedStatus,
       };
       const resolvedRemarks =
         admin_remarks !== undefined ? admin_remarks : remarks;
+      const cleanRemarks =
+        resolvedRemarks === undefined || resolvedRemarks === null
+          ? null
+          : String(resolvedRemarks).trim() || null;
+
       if (resolvedRemarks !== undefined) {
-        updateData.admin_remarks = resolvedRemarks;
-        updateData.remarks = resolvedRemarks;
+        updateData.admin_remarks = cleanRemarks;
       }
 
+      const cleanId = String(id).trim();
       let { data, error } = await supabaseServer
         .from("alumni_profiles")
         .update(updateData)
-        .eq("id", id)
+        .eq("id", cleanId)
         .select();
 
       if (error && isMissingColumnError(error)) {
-        const fallbackUpdate = { ...updateData };
+        const fallbackUpdate: Record<string, unknown> = { ...updateData };
         delete fallbackUpdate.admin_remarks;
-        const retry = await supabaseServer
+        if (cleanRemarks !== null) {
+          fallbackUpdate.remarks = cleanRemarks;
+        }
+        let retry = await supabaseServer
           .from("alumni_profiles")
           .update(fallbackUpdate)
-          .eq("id", id)
+          .eq("id", cleanId)
           .select();
+        if (retry.error && isMissingColumnError(retry.error)) {
+          delete fallbackUpdate.remarks;
+          retry = await supabaseServer
+            .from("alumni_profiles")
+            .update(fallbackUpdate)
+            .eq("id", cleanId)
+            .select();
+        }
         data = retry.data;
         error = retry.error;
       }
@@ -297,11 +339,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (!data || data.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Alumni profile not found" },
+          { status: 404 }
+        );
+      }
+
       return NextResponse.json(
         {
           success: true,
           message: "Profile updated successfully",
-          data: (data ?? []).map((row) =>
+          data: data.map((row) =>
             normalizeAlumniProfile(row as Record<string, unknown>)
           ),
         },
@@ -315,7 +364,7 @@ export async function POST(req: NextRequest) {
     // Single profile lookup by id or username
     if (id || username) {
       const target = String(id || username).trim();
-      const { rows, error } = await findByIdOrUsername(target);
+      const { rows, error, matchedByUsername } = await findByIdOrUsername(target);
       if (error) {
         return NextResponse.json({ success: false, error }, { status: 500 });
       }
@@ -336,7 +385,11 @@ export async function POST(req: NextRequest) {
         isAdmin
       );
 
-      if (!isOwnerOrAdmin && normalized.verification_status !== "verified") {
+      const usernameIsPrivate =
+        matchedByUsername &&
+        normalized.privacy_settings?.username === "private";
+
+      if (!isOwnerOrAdmin && (!isPubliclyVisibleProfile(normalized) || usernameIsPrivate)) {
         return NextResponse.json(
           { success: false, error: "Alumni profile not found" },
           { status: 404 }
@@ -350,7 +403,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Email-based lookup (used by Fetch_to)
+    // Email-based lookup (restricted to owner or admin)
     const lookupEmail = bodyEmail
       ? String(bodyEmail).trim().toLowerCase()
       : caller?.email?.trim().toLowerCase();
@@ -359,6 +412,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: "ID, username, or email is required" },
         { status: 400 }
+      );
+    }
+
+    if (!isAdmin && caller?.email?.trim().toLowerCase() !== lookupEmail) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden" },
+        { status: 403 }
       );
     }
 
@@ -376,18 +436,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const filtered = filterProfilesForCaller(
-      (data ?? []) as Record<string, unknown>[],
-      caller,
-      isAdmin
+    const enrichedRows = await Promise.all(
+      (data ?? []).map((row) =>
+        enrichProfilePicture(normalizeAlumniProfile(row as Record<string, unknown>))
+      )
     );
 
-    const enriched = await Promise.all(
-      filtered.map((p) => enrichProfilePicture(p))
-    );
+    const filtered = enrichedRows
+      .filter((profile) => {
+        const isOwnerOrAdmin = isOwnerOrAdminForProfile(profile, caller, isAdmin);
+        return isOwnerOrAdmin || isPubliclyVisibleProfile(profile);
+      })
+      .map((profile) => {
+        const isOwnerOrAdmin = isOwnerOrAdminForProfile(profile, caller, isAdmin);
+        return applyPrivacyFilter(profile, { isOwnerOrAdmin });
+      });
 
     return NextResponse.json(
-      { success: true, data: enriched, count: enriched.length },
+      { success: true, data: filtered, count: filtered.length },
       { status: 200 }
     );
   } catch (error) {
@@ -405,41 +471,66 @@ export async function PATCH(req: NextRequest) {
     const adminAuth = await requireAdmin(req);
     if (!adminAuth.ok) return adminAuth.response;
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { id, verification_status, admin_remarks, remarks } = body;
 
-    if (!id || !verification_status) {
+    if (!id || !UUID_REGEX.test(String(id).trim()) || !verification_status) {
       return NextResponse.json(
-        { success: false, error: "ID and verification status are required" },
+        { success: false, error: "Valid ID and verification status are required" },
+        { status: 400 }
+      );
+    }
+
+    const cleanInputStatus = String(verification_status).trim().toLowerCase();
+    const allowedRaw = new Set<string>([...VERIFICATION_STATUSES, "pending", "approved", "revision"]);
+    if (!allowedRaw.has(cleanInputStatus)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid verification status" },
         { status: 400 }
       );
     }
 
     const updateData: Record<string, unknown> = {
-      verification_status: normalizeVerificationStatus(verification_status),
+      verification_status: normalizeVerificationStatus(cleanInputStatus),
     };
 
     const resolvedRemarks =
       admin_remarks !== undefined ? admin_remarks : remarks;
+    const cleanRemarks =
+      resolvedRemarks === undefined || resolvedRemarks === null
+        ? null
+        : String(resolvedRemarks).trim() || null;
+
     if (resolvedRemarks !== undefined) {
-      updateData.admin_remarks = resolvedRemarks;
-      updateData.remarks = resolvedRemarks;
+      updateData.admin_remarks = cleanRemarks;
     }
 
+    const cleanId = String(id).trim();
     let { data, error } = await supabaseServer
       .from("alumni_profiles")
       .update(updateData)
-      .eq("id", id)
+      .eq("id", cleanId)
       .select();
 
     if (error && isMissingColumnError(error)) {
-      const fallbackUpdate = { ...updateData };
+      const fallbackUpdate: Record<string, unknown> = { ...updateData };
       delete fallbackUpdate.admin_remarks;
-      const retry = await supabaseServer
+      if (cleanRemarks !== null) {
+        fallbackUpdate.remarks = cleanRemarks;
+      }
+      let retry = await supabaseServer
         .from("alumni_profiles")
         .update(fallbackUpdate)
-        .eq("id", id)
+        .eq("id", cleanId)
         .select();
+      if (retry.error && isMissingColumnError(retry.error)) {
+        delete fallbackUpdate.remarks;
+        retry = await supabaseServer
+          .from("alumni_profiles")
+          .update(fallbackUpdate)
+          .eq("id", cleanId)
+          .select();
+      }
       data = retry.data;
       error = retry.error;
     }
@@ -452,11 +543,18 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Alumni profile not found" },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
         message: "Profile updated successfully",
-        data: (data ?? []).map((row) =>
+        data: data.map((row) =>
           normalizeAlumniProfile(row as Record<string, unknown>)
         ),
       },

@@ -21,11 +21,17 @@ export async function POST(req: NextRequest) {
 
     // Enforce email ownership: regular users can only submit under their own verified email
     const email = !isCallerAdmin || !providedEmail ? caller.email : providedEmail;
-    const applicantName = String(formData.get("applicantName") ?? caller.fullName ?? "");
-    const businessName = String(formData.get("businessName") ?? "");
-    const isBusinessOwner = String(formData.get("isBusinessOwner") ?? "No");
-    const rawStatus = String(formData.get("form_status") ?? "Under Review").trim();
-    const programName = String(formData.get("programName") ?? "");
+    const rawApplicantName = formData.get("applicantName");
+    const rawBusinessName = formData.get("businessName");
+    const rawIsBusinessOwner = formData.get("isBusinessOwner");
+    const rawStatusEntry = formData.get("form_status");
+    const rawProgramName = formData.get("programName");
+
+    const applicantName = String(rawApplicantName ?? caller.fullName ?? "");
+    const businessName = String(rawBusinessName ?? "");
+    const isBusinessOwner = String(rawIsBusinessOwner ?? "No");
+    const rawStatus = String(rawStatusEntry ?? "Under Review").trim();
+    const programName = String(rawProgramName ?? "");
 
     // Business rule: Regular applicants can only set "Under Review" or "draft", never "Approve"
     const allowedApplicantStatuses = ["Under Review", "draft", "Draft"];
@@ -101,14 +107,7 @@ export async function POST(req: NextRequest) {
     }
 
     const bucketName = "Form_Data";
-    const rowData: Record<string, string> = {
-      email,
-      applicantName,
-      isBusinessOwner,
-      businessName,
-      form_status,
-      program: programName,
-    };
+    const uploadedDocFields: Record<string, string> = {};
 
     for (const { file, documentType } of uploadItems) {
       if (!documentType) {
@@ -139,25 +138,62 @@ export async function POST(req: NextRequest) {
         .from(bucketName)
         .getPublicUrl(filePath);
 
-      if (rowData[documentType]) {
-        rowData[documentType] = `${rowData[documentType]}, ${publicUrlData.publicUrl}`;
+      if (uploadedDocFields[documentType]) {
+        uploadedDocFields[documentType] = `${uploadedDocFields[documentType]}, ${publicUrlData.publicUrl}`;
       } else {
-        rowData[documentType] = publicUrlData.publicUrl;
+        uploadedDocFields[documentType] = publicUrlData.publicUrl;
       }
     }
 
-    const { data: existingApplication, error: existingApplicationError } =
+    const { data: existingRows, error: existingApplicationError } =
       await supabaseServer
         .from("form")
-        .select("id, forms_approvals")
+        .select("id, forms_approvals, form_status")
         .eq("email", email)
-        .maybeSingle();
+        .neq("form_status", "Delete")
+        .order("created_at", { ascending: false })
+        .limit(1);
 
     if (existingApplicationError) {
       return NextResponse.json(
         { success: false, error: existingApplicationError.message },
         { status: 500 }
       );
+    }
+
+    const existingApplication = existingRows?.[0] ?? null;
+
+    const rowData: Record<string, string> = existingApplication
+      ? {
+          email,
+          ...uploadedDocFields,
+        }
+      : {
+          email,
+          applicantName,
+          isBusinessOwner,
+          businessName,
+          form_status,
+          program: programName,
+          ...uploadedDocFields,
+        };
+
+    if (existingApplication) {
+      if (rawApplicantName !== null && String(rawApplicantName).trim()) {
+        rowData.applicantName = String(rawApplicantName);
+      }
+      if (rawIsBusinessOwner !== null) {
+        rowData.isBusinessOwner = isBusinessOwner;
+      }
+      if (rawBusinessName !== null) {
+        rowData.businessName = businessName;
+      }
+      if (rawProgramName !== null && String(rawProgramName).trim()) {
+        rowData.program = programName;
+      }
+      if (rawStatusEntry !== null && String(rawStatusEntry).trim()) {
+        rowData.form_status = form_status;
+      }
     }
 
     // If re-uploading a previously rejected doc, reset its approval to Pending so admin can re-review
@@ -196,7 +232,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const nextApplicantStatus = form_status === "draft" || form_status === "Draft" ? "draft" : "submitted";
+    const effectiveStatus = rowData.form_status ?? existingApplication?.form_status ?? form_status;
+    const nextApplicantStatus = effectiveStatus === "draft" || effectiveStatus === "Draft" ? "draft" : "submitted";
     const { error: authUpdateError } = await supabaseServer
       .from("auth")
       .update({ applicant_status: nextApplicantStatus })
