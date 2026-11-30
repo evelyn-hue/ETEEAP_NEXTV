@@ -265,7 +265,7 @@ dialog[data-modal][open]:where(:not([data-closing]))::backdrop {
 }
 
 /* Extended invisible touch target for compact icon controls */
-.icon-hit-target {
+.icon-hit-target:not(.absolute) {
   position: relative;
 }
 

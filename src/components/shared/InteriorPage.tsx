@@ -33,7 +33,7 @@ export default function InteriorPage({ children, variant = "public", showFooter 
       {variant === "public" ? (
         <div className="min-h-screen flex flex-col bg-surface-warm" style={{ backgroundImage: "var(--bg-interior)" }}>
           <Header showProfile={showProfile} email={email} />
-          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
+          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none pt-16 sm:pt-0">
             {children}
           </main>
           {showFooter && <Footer />}
@@ -41,7 +41,7 @@ export default function InteriorPage({ children, variant = "public", showFooter 
       ) : (
         <div className="min-h-screen flex flex-col">
           {isSigninOrSignup && <Header showProfile={showProfile} email={email} />}
-          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
+          <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none pt-16 sm:pt-0">
             {children}
           </main>
         </div>
