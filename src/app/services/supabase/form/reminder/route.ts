@@ -1,32 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
-
-async function extractToken(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) return authHeader.slice(7);
-  const cookieStore = await cookies();
-  return cookieStore.get("token")?.value;
-}
+import { requireAuth } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const token = await extractToken(req);
-    let userEmail = "";
-    if (token && process.env.JWT_SECRET) {
-      try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET) as { final_data?: { data?: Array<{ email?: string }> } };
-        userEmail = String(decoded.final_data?.data?.[0]?.email ?? "").toLowerCase().trim();
-      } catch { /* token invalid — fallback to body email */ }
-    }
-    if (!userEmail) {
-      const body = await req.json().catch(() => ({}));
-      userEmail = String(body.email ?? "").toLowerCase().trim();
-    }
-    if (!userEmail) {
-      return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
-    }
+    const authResult = await requireAuth(req);
+    if (!authResult.ok) return authResult.response;
+
+    const userEmail = authResult.user.email.toLowerCase().trim();
 
     // Enforce 3-day gate (calendar days for v1)
     const { data: formRow } = await supabaseServer
