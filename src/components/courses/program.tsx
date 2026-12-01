@@ -59,7 +59,7 @@ const staff = [
 
 export default function Program() {
   const router = useRouter();
-  const { email, loading: authLoading, applicant_status, isLoggedIn } = useAuth();
+  const { email, loading: authLoading, applicant_status, isLoggedIn, role } = useAuth();
   const [checkingApplication, setCheckingApplication] = useState(true);
   const [hasSubmittedApplication, setHasSubmittedApplication] = useState(false);
   const [isAlumni, setIsAlumni] = useState(false);
@@ -69,6 +69,12 @@ export default function Program() {
     if (!email) {
       setHasSubmittedApplication(false);
       setIsAlumni(false);
+      setCheckingApplication(false);
+      return;
+    }
+    if (role === "alumni") {
+      setIsAlumni(true);
+      setHasSubmittedApplication(false);
       setCheckingApplication(false);
       return;
     }

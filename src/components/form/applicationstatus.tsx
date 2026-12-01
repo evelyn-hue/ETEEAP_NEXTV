@@ -147,6 +147,11 @@ export default function ApplicationStatus() {
         },
       );
 
+      if (response.status === 401) {
+        setApp(null);
+        return;
+      }
+
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         const message = body?.error || `HTTP error ${response.status}`;
@@ -266,13 +271,18 @@ export default function ApplicationStatus() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("email", app.email);
-      formData.append("applicantName", app.applicant || "");
+      formData.append("applicantName", app.applicantName || "");
       formData.append("documentType", key);
 
       const response = await fetch("/services/supabase/form/submit", {
         method: "POST",
         body: formData,
       });
+
+      if (response.status === 401) {
+        setApp(null);
+        return;
+      }
 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
@@ -310,6 +320,11 @@ export default function ApplicationStatus() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: Number(app.id), email: app.email }),
       });
+
+      if (response.status === 401) {
+        setApp(null);
+        return;
+      }
 
       if (!response.ok) {
         throw new Error("Failed to delete");

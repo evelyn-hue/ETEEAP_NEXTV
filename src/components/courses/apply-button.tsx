@@ -16,7 +16,7 @@ export default function ApplyButton({
   label = "Apply Now",
 }: ApplyButtonProps) {
   const router = useRouter();
-  const { email, loading: authLoading, applicant_status, isLoggedIn } = useAuth();
+  const { email, loading: authLoading, applicant_status, isLoggedIn, role } = useAuth();
   const [checking, setChecking] = useState(true);
   const [hasActiveApplication, setHasActiveApplication] = useState(false);
   const [isAlumni, setIsAlumni] = useState(false);
@@ -60,10 +60,11 @@ export default function ApplyButton({
       .finally(() => setChecking(false));
   }, [authLoading, email, applicant_status]);
 
-  const isDisabled = checking || hasActiveApplication || isAlumni;
+  const isAlumniAccount = isAlumni || role === "alumni";
+  const isDisabled = checking || hasActiveApplication || isAlumniAccount;
   const blockedNote = hasActiveApplication
     ? `You already applied for ${programName}. You can apply again only after your application is rejected.`
-    : isAlumni
+    : isAlumniAccount
       ? "You are already an alumni member."
       : "";
 

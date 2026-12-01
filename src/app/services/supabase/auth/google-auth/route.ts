@@ -11,8 +11,12 @@ async function verifyGoogleToken(credential: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { credential, user_type } = await req.json();
-    if (!credential) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+    const { credential, user_type } = body as { credential?: unknown; user_type?: unknown };
+    if (typeof credential !== "string" || !credential.trim()) {
       return NextResponse.json({ success: false, error: "Google credential is required" }, { status: 400 });
     }
 

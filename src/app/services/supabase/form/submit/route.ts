@@ -16,6 +16,13 @@ export async function POST(req: NextRequest) {
     const caller = authResult.user;
     const isCallerAdmin = isAdminUser(caller);
 
+    if (!isCallerAdmin && String(caller.role ?? "").toLowerCase() === "alumni") {
+      return NextResponse.json(
+        { success: false, error: "Alumni accounts cannot submit program applications" },
+        { status: 403 }
+      );
+    }
+
     const formData = await req.formData();
     const providedEmail = String(formData.get("email") ?? "").trim().toLowerCase();
 

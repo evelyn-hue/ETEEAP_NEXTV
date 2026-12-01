@@ -64,23 +64,21 @@ export default function Draft() {
     }
   }, []);
 
-  const handleContinueApp = (draft: DraftType) => {
+  const handleContinueApp = async (draft: DraftType) => {
     if (typeof window === "undefined") return;
-    void (async () => {
+    try {
+      await setObjectWithFallback("selected-application", draft);
+    } catch {
       try {
-        await setObjectWithFallback("selected-application", draft);
+        window.localStorage.setItem("selected-application", JSON.stringify(draft));
       } catch {
         try {
-          window.localStorage.setItem("selected-application", JSON.stringify(draft));
+          window.sessionStorage.setItem("selected-application", JSON.stringify(draft));
         } catch {
-          try {
-            window.sessionStorage.setItem("selected-application", JSON.stringify(draft));
-          } catch {
-            (window as unknown as { __SELECTED_APPLICATION__?: unknown }).__SELECTED_APPLICATION__ = draft;
-          }
+          (window as unknown as { __SELECTED_APPLICATION__?: unknown }).__SELECTED_APPLICATION__ = draft;
         }
       }
-    })();
+    }
     router.push(`/form?program=${encodeURIComponent(String(draft.programName ?? ""))}`);
   };
 

@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { sendStatusEmail } from "@/lib/resend";
-import { requireAuth, requireAdmin, isAdminUser } from "@/lib/auth";
+import { requireAuth, isAdminUser } from "@/lib/auth";
 import {
   ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
   getRequiredDocumentKeys,
-  isDocumentRequired,
 } from "@/lib/documents";
 
 type FormStatus =
@@ -228,7 +227,7 @@ export async function PATCH(params: NextRequest) {
       );
     }
 
-    const currentRow = rawRow as Record<string, any>;
+    const currentRow = rawRow as Record<string, unknown>;
 
     // Security check: non-admins can only revert their own application to Draft
     if (!isCallerAdmin) {
@@ -354,7 +353,9 @@ export async function PATCH(params: NextRequest) {
     const approvalMap = new Map(approvals.map((entry) => [entry.documentId, entry.status]));
     const civilStatus = await getApplicantCivilStatus(currentRow.email);
     const isMarried = civilStatus.toLowerCase() === "married";
-    const isBusinessOwner = String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes";
+    const isBusinessOwner =
+      String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes" ||
+      Boolean(currentRow.businessRegistration);
 
     const requiredKeys = getRequiredDocumentKeys({ isMarried, isBusinessOwner });
 

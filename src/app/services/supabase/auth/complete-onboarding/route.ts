@@ -7,7 +7,11 @@ export async function POST(req: NextRequest) {
     const auth = await requireAuth(req);
     if (!auth.ok) return auth.response;
 
-    const { user_type, industry, company_name, sex, is_business_owner } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+    const { user_type, industry, company_name, sex, is_business_owner } = body as Record<string, unknown>;
     const cleanEmail = auth.user.email.trim().toLowerCase();
 
     const updatePayload: Record<string, unknown> = {};

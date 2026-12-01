@@ -28,7 +28,7 @@ export default function CourseDetailLayout({
   heroImage,
   overviewText,
 }: CourseDetailLayoutProps) {
-  const formQuery = `/form?program=${programName}`;
+  const formQuery = `/form?program=${encodeURIComponent(programName)}`;
 
   return (
     <div className="min-h-screen pt-14">
