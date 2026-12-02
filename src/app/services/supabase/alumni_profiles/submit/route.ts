@@ -154,13 +154,25 @@ export async function POST(req: NextRequest) {
     const workExperiences = toCleanWorkExperiences(body.work_experiences);
 
     const skills = toCleanStringArray(body.skills);
+    if (skills.some((skill) => skill.length > 50)) {
+      return NextResponse.json(
+        { success: false, error: "Each skill must be 50 characters or fewer" },
+        { status: 400 }
+      );
+    }
     const certificates = toCleanStringArray(body.certificates);
     const aboutMe = String(body.about_me ?? "").trim() || null;
-    const rawLinkedinUrl = String(body.linkedin_url ?? "").trim();
-    const linkedinUrl = rawLinkedinUrl ? sanitizeHttpUrl(rawLinkedinUrl) : null;
-    if (rawLinkedinUrl && !linkedinUrl) {
+    if (aboutMe && aboutMe.length > 250) {
       return NextResponse.json(
-        { success: false, error: "LinkedIn or portfolio URL must start with http:// or https://" },
+        { success: false, error: "About Me must be 250 characters or fewer" },
+        { status: 400 }
+      );
+    }
+    const rawResumeUrl = String(body.resume_url ?? body.linkedin_url ?? "").trim();
+    const linkedinUrl = rawResumeUrl ? sanitizeHttpUrl(rawResumeUrl) : null;
+    if (rawResumeUrl && !linkedinUrl) {
+      return NextResponse.json(
+        { success: false, error: "Resume Link must start with http:// or https://" },
         { status: 400 }
       );
     }
@@ -273,6 +285,7 @@ export async function POST(req: NextRequest) {
       skills,
       about_me: aboutMe,
       linkedin_url: linkedinUrl,
+      resume_url: linkedinUrl,
       privacy_settings: privacySettings,
       updated_at: nowIso,
       transformation: String(body.transformation ?? "").trim() || null,

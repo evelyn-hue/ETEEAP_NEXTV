@@ -17,6 +17,7 @@ import {
   Phone,
   Sparkles,
   User,
+  X,
 } from "lucide-react";
 import Fetch_to from "@/utilities/Fetch_to";
 import Skeleton from "@/components/shared/Skeleton";
@@ -36,6 +37,18 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
   const [profile, setProfile] = useState<AlumniProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [showPictureModal, setShowPictureModal] = useState(false);
+
+  useEffect(() => {
+    if (!showPictureModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowPictureModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showPictureModal]);
 
   useEffect(() => {
     let cancelled = false;
@@ -179,9 +192,10 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
     Array.isArray(profile.certificates) &&
     profile.certificates.length > 0;
   const showAbout = isFieldPublic(privacy, "about_me") && Boolean(profile.about_me);
-  const safeLinkedinUrl = sanitizeHttpUrl(profile.linkedin_url);
-  const showLinkedin =
-    isFieldPublic(privacy, "linkedin_url") && Boolean(safeLinkedinUrl);
+  const safeResumeUrl = sanitizeHttpUrl(profile.resume_url || profile.linkedin_url);
+  const showResumeLink =
+    (isFieldPublic(privacy, "resume_url") || isFieldPublic(privacy, "linkedin_url")) &&
+    Boolean(safeResumeUrl);
 
   const displayName = showFullName
     ? profile.full_name
@@ -213,14 +227,21 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
         <div className="px-6 md:px-8 pb-8">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 -mt-14 mb-4 relative z-10">
             {showPicture && profile.profile_picture ? (
-              <Image
-                src={profile.profile_picture}
-                alt={displayName}
-                width={112}
-                height={112}
-                className="w-28 h-28 rounded-full object-cover ring-4 ring-white shadow-md bg-white"
-                unoptimized
-              />
+              <button
+                type="button"
+                onClick={() => setShowPictureModal(true)}
+                aria-label={`View enlarged profile picture of ${displayName}`}
+                className="group relative w-28 h-28 rounded-full ring-4 ring-white shadow-md bg-white overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                <Image
+                  src={profile.profile_picture}
+                  alt={displayName}
+                  width={112}
+                  height={112}
+                  className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  unoptimized
+                />
+              </button>
             ) : (
               <div className="w-28 h-28 rounded-full bg-primary text-white flex items-center justify-center font-bold text-3xl ring-4 ring-white shadow-md">
                 {getInitials(displayName)}
@@ -230,16 +251,16 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Verified Alumni</span>
+                <span>Verified by Administrator – Information Confirmed.</span>
               </span>
-              {showLinkedin && safeLinkedinUrl && (
+              {showResumeLink && safeResumeUrl && (
                 <a
-                  href={safeLinkedinUrl}
+                  href={safeResumeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
                 >
-                  <span>LinkedIn / Portfolio</span>
+                  <span>Resume Link</span>
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               )}
@@ -452,6 +473,40 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
             )}
           </div>
         </section>
+      )}
+      {/* Enlarged Profile Picture Lightbox Modal */}
+      {showPictureModal && showPicture && profile.profile_picture && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Profile picture of ${displayName}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xs p-4"
+          onClick={() => setShowPictureModal(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setShowPictureModal(false)}
+            aria-label="Close enlarged profile picture"
+            className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+            <span>Close</span>
+          </button>
+          <div
+            className="relative max-w-3xl max-h-[85vh] flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Image
+              src={profile.profile_picture}
+              alt={displayName}
+              width={720}
+              height={720}
+              className="max-w-full max-h-[78vh] w-auto h-auto rounded-2xl object-contain shadow-2xl bg-white"
+              unoptimized
+            />
+            <p className="text-sm font-medium text-white/90">{displayName}</p>
+          </div>
+        </div>
       )}
     </div>
   );
