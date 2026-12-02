@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
         const obj = entry as Record<string, unknown>;
         const docId = String(obj.documentId ?? "");
         if (!reuploadedTypes.has(docId)) return entry;
-        if (String(obj.status) !== "Rejected") return entry;
+        if (String(obj.status) !== "Needs Revision" && String(obj.status) !== "Rejected") return entry;
         changed = true;
         return { ...obj, status: "Pending", remark: "", reviewedAt: new Date().toISOString() };
       });

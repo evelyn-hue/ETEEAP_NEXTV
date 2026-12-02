@@ -39,12 +39,23 @@ export async function POST(req: NextRequest) {
     const approvals = Array.isArray(application.forms_approvals) ? application.forms_approvals : [];
     const verified: Record<string, boolean> = {};
     const remarks: Record<string, { remark: string }> = {};
+    const documentStatuses: Record<string, "Pending" | "Verified" | "Needs Revision"> = {};
 
     for (const entry of approvals) {
       if (entry && typeof entry === "object" && "documentId" in entry && "status" in entry) {
-        verified[`${entry.documentId}_verified`] = entry.status === "Verified";
+        const docId = String(entry.documentId);
+        const rawStatus = String(entry.status ?? "").trim().toLowerCase();
+        const normalizedStatus: "Pending" | "Verified" | "Needs Revision" =
+          rawStatus === "verified"
+            ? "Verified"
+            : rawStatus === "needs revision" || rawStatus === "rejected"
+            ? "Needs Revision"
+            : "Pending";
+
+        documentStatuses[docId] = normalizedStatus;
+        verified[`${docId}_verified`] = normalizedStatus === "Verified";
         if (entry.remark) {
-          remarks[entry.documentId] = { remark: String(entry.remark) };
+          remarks[docId] = { remark: String(entry.remark) };
         }
       }
     }
@@ -55,6 +66,7 @@ export async function POST(req: NextRequest) {
         data: application,
         remarks,
         verified,
+        documentStatuses,
         meta: {
           requiredDocumentCount: requiredDocs.length,
           requiredUploadedCount: requiredCount,
