@@ -60,7 +60,10 @@ export async function POST(req: NextRequest) {
 
     let { data, error } = await query;
 
-    if (error && isMissingColumnError(error) && !fetchTrash) {
+    if (error && isMissingColumnError(error)) {
+      if (fetchTrash) {
+        return NextResponse.json({ success: true, data: [] }, { status: 200 });
+      }
       let fallbackQuery = supabaseServer
         .from("alumni_profiles")
         .select("*")
