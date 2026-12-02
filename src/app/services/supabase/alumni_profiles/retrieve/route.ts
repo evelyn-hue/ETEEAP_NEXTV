@@ -17,6 +17,21 @@ import {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function purgeExpiredTrash(): Promise<void> {
+  const cutoffIso = new Date(Date.now() - THIRTY_DAYS_MS).toISOString();
+  const { error } = await supabaseServer
+    .from("alumni_profiles")
+    .delete()
+    .not("deleted_at", "is", null)
+    .lt("deleted_at", cutoffIso);
+
+  if (error && !isMissingColumnError(error)) {
+    console.error("Supabase trash purge error:", error);
+  }
+}
+
 function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   if (error.code === "PGRST204" || error.code === "42703") return true;
@@ -123,6 +138,7 @@ function isPubliclyVisibleProfile(profile: AlumniProfile): boolean {
 
 export async function GET(req: NextRequest) {
   try {
+    await purgeExpiredTrash();
     const caller = await verifySession(req);
     const isAdmin = isAdminUser(caller);
 
@@ -147,7 +163,7 @@ export async function GET(req: NextRequest) {
         );
       }
 
-      if (rows.length === 0) {
+      if (rows.length === 0 || rows[0].deleted_at) {
         return NextResponse.json(
           { success: false, error: "Alumni profile not found" },
           { status: 404 }
@@ -206,9 +222,19 @@ export async function GET(req: NextRequest) {
       query = query.eq("verification_status", status);
     }
 
-    const { data, error, count } = await query
+    let { data, error, count } = await query
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await query
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+      data = retry.data;
+      error = retry.error;
+      count = retry.count;
+    }
 
     if (error) {
       console.error("Supabase retrieve error:", error);
@@ -369,7 +395,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error }, { status: 500 });
       }
 
-      if (rows.length === 0) {
+      if (rows.length === 0 || rows[0].deleted_at) {
         return NextResponse.json(
           { success: false, error: "Alumni profile not found" },
           { status: 404 }
@@ -422,12 +448,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data, error } = await supabaseServer
+    let { data, error } = await supabaseServer
       .from("alumni_profiles")
       .select("*")
       .eq("email", lookupEmail)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(1);
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await supabaseServer
+        .from("alumni_profiles")
+        .select("*")
+        .eq("email", lookupEmail)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(

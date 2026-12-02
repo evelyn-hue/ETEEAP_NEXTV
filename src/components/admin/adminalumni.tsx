@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
@@ -8,13 +8,15 @@ import {
   FiEye,
   FiX,
   FiRefreshCw,
-  FiUpload,
+  FiDownload,
   FiCheck,
   FiAlertTriangle,
   FiSlash,
   FiLock,
   FiGlobe,
   FiExternalLink,
+  FiTrash2,
+  FiRotateCcw,
 } from "react-icons/fi";
 import Fetch_to from "@/utilities/Fetch_to";
 import Reveal from "@/components/shared/Reveal";
@@ -41,8 +43,28 @@ type LegacyWorkExperience = {
 type AlumniProfile = Omit<BaseAlumniProfile, "id" | "created_at" | "work_experiences"> & {
   id: string;
   created_at: string;
+  deleted_at?: string | null;
   work_experiences: Array<WorkExperience & LegacyWorkExperience>;
 };
+
+const TRASH_RETENTION_DAYS = 30;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getDaysRemaining(deletedAt?: string | null): number {
+  if (!deletedAt) return TRASH_RETENTION_DAYS;
+  const deletedTime = new Date(deletedAt).getTime();
+  if (Number.isNaN(deletedTime)) return TRASH_RETENTION_DAYS;
+  const elapsedDays = Math.max(0, Math.floor((Date.now() - deletedTime) / (1000 * 60 * 60 * 24)));
+  return Math.max(0, TRASH_RETENTION_DAYS - elapsedDays);
+}
 
 const STATUS_BADGE_CLASSES: Record<VerificationStatus, string> = {
   pending_verification: "bg-amber-100 text-amber-800",
@@ -123,6 +145,7 @@ function AlumniActions({
   onToggleGraduate: () => void;
   loading: boolean;
 }) {
+  const isGraduated = Boolean(item.is_graduate);
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       <button
@@ -136,19 +159,26 @@ function AlumniActions({
       <button
         type="button"
         onClick={onToggleGraduate}
-        disabled={loading}
-        className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition sm:w-auto ${
-          item.is_graduate
-            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+        disabled={loading || isGraduated}
+        className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${
+          isGraduated
+            ? "bg-emerald-100 text-emerald-800"
             : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
         }`}
       >
-        {item.is_graduate ? "✓ Graduate" : "Mark Graduate"}
+        {isGraduated ? (
+          <>
+            <FiCheck aria-hidden="true" />
+            Graduated
+          </>
+        ) : (
+          "Mark Graduate"
+        )}
       </button>
       <button
         type="button"
         onClick={onDelete}
-        disabled={loading}
+        disabled={loading || isGraduated}
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         <FiX aria-hidden="true" />
@@ -161,6 +191,8 @@ function AlumniActions({
 export default function AdminAlumni() {
   const reduced = useReducedMotion();
   const [alumni, setAlumni] = useState<AlumniProfile[]>([]);
+  const [trashedAlumni, setTrashedAlumni] = useState<AlumniProfile[]>([]);
+  const [activeTab, setActiveTab] = useState<"active" | "trash">("active");
   const [fetching, setFetching] = useState(true);
   const [query, setQuery] = useState("");
   const [graduateFilter, setGraduateFilter] = useState<"all" | "graduate" | "non-graduate">("all");
@@ -177,32 +209,40 @@ export default function AdminAlumni() {
     fullName: string;
     isGraduateNow: boolean;
   }>({ show: false, action: "", alumniId: "", fullName: "", isGraduateNow: false });
-  const [importing, setImporting] = useState(false);
   const [modalFeedback, setModalFeedback] = useState<{
     message: string;
     type: "success" | "error";
   } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchAlumni();
   }, []);
 
+  const normalizeRows = (rows: AlumniProfile[]): AlumniProfile[] =>
+    rows.map((item) => ({
+      ...item,
+      verification_status: normalizeVerificationStatus(item.verification_status),
+      privacy_settings: mergePrivacySettings(item.privacy_settings),
+    }));
+
   const fetchAlumni = async (showSuccessToast = true) => {
     setFetching(true);
     try {
-      const result = await Fetch_to("/services/supabase/alumni_profiles/retrieve-all", {});
+      const [activeResult, trashResult] = await Promise.all([
+        Fetch_to("/services/supabase/alumni_profiles/retrieve-all", {}),
+        Fetch_to("/services/supabase/alumni_profiles/retrieve-all", { trash: true }),
+      ]);
 
       // Handle the response nesting from Fetch_to
-      const alumniData = result.data?.data || result.data;
+      const alumniData = activeResult.data?.data || activeResult.data;
+      const trashData = trashResult.data?.data || trashResult.data;
 
-      if (result.success && Array.isArray(alumniData)) {
-        const normalized = (alumniData as AlumniProfile[]).map((item) => ({
-          ...item,
-          verification_status: normalizeVerificationStatus(item.verification_status),
-          privacy_settings: mergePrivacySettings(item.privacy_settings),
-        }));
+      if (activeResult.success && Array.isArray(alumniData)) {
+        const normalized = normalizeRows(alumniData as AlumniProfile[]);
         setAlumni(normalized);
+        if (trashResult.success && Array.isArray(trashData)) {
+          setTrashedAlumni(normalizeRows(trashData as AlumniProfile[]));
+        }
         if (showSuccessToast) {
           setToast({
             message: `Loaded ${normalized.length} alumni profiles`,
@@ -211,7 +251,7 @@ export default function AdminAlumni() {
           setTimeout(() => setToast(null), 3000);
         }
       } else {
-        const errorMsg = result.message || "Unknown error";
+        const errorMsg = activeResult.message || "Unknown error";
         console.error("Failed to fetch alumni:", errorMsg);
         setToast({
           message: `Error: ${errorMsg}`,
@@ -231,45 +271,67 @@ export default function AdminAlumni() {
     }
   };
 
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  const downloadPdf = () => {
+    const printWindow = window.open("", "_blank", "width=1200,height=900");
+    if (!printWindow) return;
 
-    setImporting(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
+    const rows = sortedAlumni
+      .map((item) => {
+        const statusLabel =
+          VERIFICATION_STATUS_META[normalizeVerificationStatus(item.verification_status)].label;
+        const graduateLabel = item.is_graduate ? "Graduate" : "Non-Graduate";
+        return `
+          <tr>
+            <td>${escapeHtml(item.full_name || "N/A")}</td>
+            <td>${escapeHtml(item.email || "N/A")}</td>
+            <td>${escapeHtml(item.programs?.join(", ") || "N/A")}</td>
+            <td>${escapeHtml(item.graduation_year || "N/A")}</td>
+            <td>${escapeHtml(statusLabel)}</td>
+            <td>${escapeHtml(graduateLabel)}</td>
+            <td>${escapeHtml(formatDate(item.created_at))}</td>
+          </tr>
+        `;
+      })
+      .join("");
 
-      const response = await fetch("/services/supabase/alumni_profiles/import", {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
-      const result = await response.json().catch(() => null);
-
-      if (response.ok && result?.success) {
-        const summary = result.data;
-        setToast({
-          message: `Imported ${summary.imported}, skipped ${summary.skipped} duplicate${summary.errors?.length ? `, ${summary.errors.length} error(s)` : ""}`,
-          type: "success",
-        });
-        await fetchAlumni(false);
-      } else {
-        setToast({
-          message: `Import failed: ${result?.error || "Unknown error"}`,
-          type: "error",
-        });
-      }
-    } catch (error) {
-      setToast({
-        message: `Error importing: ${error instanceof Error ? error.message : "Unknown error"}`,
-        type: "error",
-      });
-    } finally {
-      setImporting(false);
-      setTimeout(() => setToast(null), 3000);
-    }
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Alumni Profiles Export</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #0f172a; }
+            h1 { margin: 0 0 8px; font-size: 24px; }
+            p { margin: 0 0 20px; color: #475569; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; font-size: 12px; }
+            th { background: #eff6ff; }
+          </style>
+        </head>
+        <body>
+          <h1>Alumni Profiles Export</h1>
+          <p>Filtered alumni records ready for PDF download.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Program</th>
+                <th>Graduation Year</th>
+                <th>Verification Status</th>
+                <th>Graduate Status</th>
+                <th>Submitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows || "<tr><td colspan='7'>No alumni profiles found</td></tr>"}
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
   };
 
   const totals = useMemo(() => {
@@ -474,10 +536,19 @@ export default function AdminAlumni() {
 
   const deleteAlumni = async (id: string) => {
     const prevAlumni = alumni;
+    const prevTrash = trashedAlumni;
     const prevSelected = selectedAlumni;
+    const targetItem = alumni.find((item) => item.id === id);
+    const optimisticDeletedAt = new Date().toISOString();
 
     setUpdatingId(id);
     setAlumni((prev) => prev.filter((item) => item.id !== id));
+    if (targetItem) {
+      setTrashedAlumni((prev) => [
+        { ...targetItem, deleted_at: optimisticDeletedAt },
+        ...prev,
+      ]);
+    }
     if (selectedAlumni?.id === id) {
       setSelectedAlumni(null);
     }
@@ -486,13 +557,22 @@ export default function AdminAlumni() {
       const result = await Fetch_to("/services/supabase/alumni_profiles/delete", { id });
 
       if (result.success) {
+        const returnedDeletedAt = result.data?.data?.deleted_at;
+        if (returnedDeletedAt && targetItem) {
+          setTrashedAlumni((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, deleted_at: returnedDeletedAt } : item
+            )
+          );
+        }
         setToast({
-          message: "Alumni profile deleted successfully!",
+          message: "Alumni profile moved to Trash Bin",
           type: "success",
         });
         setTimeout(() => setToast(null), 3000);
       } else {
         setAlumni(prevAlumni);
+        setTrashedAlumni(prevTrash);
         setSelectedAlumni(prevSelected);
         setToast({
           message: `Failed to delete profile: ${result.message}`,
@@ -503,6 +583,7 @@ export default function AdminAlumni() {
       }
     } catch (error) {
       setAlumni(prevAlumni);
+      setTrashedAlumni(prevTrash);
       setSelectedAlumni(prevSelected);
       setToast({
         message: `Error deleting profile: ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -514,6 +595,65 @@ export default function AdminAlumni() {
       setUpdatingId(null);
     }
   };
+
+  const restoreAlumni = async (id: string) => {
+    const prevAlumni = alumni;
+    const prevTrash = trashedAlumni;
+    const targetItem = trashedAlumni.find((item) => item.id === id);
+
+    setUpdatingId(id);
+    setTrashedAlumni((prev) => prev.filter((item) => item.id !== id));
+    if (targetItem) {
+      setAlumni((prev) => [{ ...targetItem, deleted_at: null }, ...prev]);
+    }
+
+    try {
+      const result = await Fetch_to("/services/supabase/alumni_profiles/restore", { id });
+
+      if (result.success) {
+        setToast({
+          message: "Alumni profile restored successfully!",
+          type: "success",
+        });
+        setTimeout(() => setToast(null), 3000);
+      } else {
+        setAlumni(prevAlumni);
+        setTrashedAlumni(prevTrash);
+        setToast({
+          message: `Failed to restore profile: ${result.message}`,
+          type: "error",
+        });
+        setTimeout(() => setToast(null), 3000);
+      }
+    } catch (error) {
+      setAlumni(prevAlumni);
+      setTrashedAlumni(prevTrash);
+      setToast({
+        message: `Error restoring profile: ${error instanceof Error ? error.message : "Unknown error"}`,
+        type: "error",
+      });
+      setTimeout(() => setToast(null), 3000);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const filteredTrashedAlumni = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return trashedAlumni;
+    return trashedAlumni.filter((item) => {
+      const haystack = [
+        item.full_name,
+        item.username || "",
+        item.email,
+        item.programs?.join(" ") || "",
+        item.graduation_year || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [trashedAlumni, query]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -528,7 +668,7 @@ export default function AdminAlumni() {
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Alumni</p>
           <h1 className="mt-1.5 text-2xl font-bold text-slate-900 font-display tracking-[-0.02em]">Alumni Profiles</h1>
-          <p className="mt-1 text-sm text-slate-600">Review and verify alumni profiles, mark graduates, and import from CSV.</p>
+          <p className="mt-1 text-sm text-slate-600">Review and verify alumni profiles, mark graduates, and export records as PDF.</p>
         </div>
 
         {/* Stats + Actions */}
@@ -577,12 +717,11 @@ export default function AdminAlumni() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={importing}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 shadow-sm"
+                onClick={downloadPdf}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 shadow-sm"
               >
-                <FiUpload size={16} aria-hidden="true" />
-                {importing ? "Importing..." : "Import CSV"}
+                <FiDownload size={16} aria-hidden="true" />
+                Download PDF
               </button>
               <button
                 type="button"
@@ -595,15 +734,45 @@ export default function AdminAlumni() {
               </button>
             </div>
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={handleImport}
-          />
         </div>
         </Reveal>
+
+        {/* Active vs Trash Bin Tabs */}
+        <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Alumni views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "active"}
+            onClick={() => setActiveTab("active")}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "active"
+                ? "bg-blue-800 text-white shadow-sm"
+                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            Active Profiles
+            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activeTab === "active" ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700"}`}>
+              {alumni.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "trash"}
+            onClick={() => setActiveTab("trash")}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "trash"
+                ? "bg-slate-800 text-white shadow-sm"
+                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            <FiTrash2 size={15} aria-hidden="true" />
+            Trash Bin
+            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activeTab === "trash" ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-700"}`}>
+              {trashedAlumni.length}
+            </span>
+          </button>
+        </div>
 
         {/* Search + Graduate Filter */}
         <search aria-label="Filter alumni profiles" className="block mb-6 space-y-3">
@@ -619,6 +788,7 @@ export default function AdminAlumni() {
               className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
             />
           </div>
+          {activeTab === "active" && (
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <LayoutGroup id="admin-alumni-status-filter">
               <div className="flex flex-wrap gap-2" role="group" aria-label="Verification status filter">
@@ -686,6 +856,7 @@ export default function AdminAlumni() {
               </div>
             </LayoutGroup>
           </div>
+          )}
         </search>
 
         {fetching ? (
@@ -723,7 +894,7 @@ export default function AdminAlumni() {
               </div>
             </section>
           </>
-        ) : (
+        ) : activeTab === "active" ? (
           <>
             <Reveal>
             <section className="space-y-4 md:hidden">
@@ -847,6 +1018,139 @@ export default function AdminAlumni() {
                           className="px-6 py-12 text-center text-sm text-slate-600"
                         >
                           No alumni match the current search.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            </Reveal>
+          </>
+        ) : (
+          <>
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Deleted alumni profiles are kept in the Trash Bin for 30 days before being permanently deleted.
+            </div>
+
+            <Reveal>
+            <section className="space-y-4 md:hidden">
+              {filteredTrashedAlumni.length === 0 ? (
+                <div className="rounded-3xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200/30">
+                  Trash Bin is empty.
+                </div>
+              ) : (
+                filteredTrashedAlumni.map((item) => {
+                  const daysLeft = getDaysRemaining(item.deleted_at);
+                  return (
+                    <article
+                      key={item.id}
+                      className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/30"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{item.full_name}</p>
+                          <p className="mt-1 break-all text-sm text-slate-500">{item.email}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 tabular-nums">
+                          {daysLeft} {daysLeft === 1 ? "day" : "days"} left
+                        </span>
+                      </div>
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-700">
+                        <div>
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Program</p>
+                          <p className="mt-1">{item.programs?.join(", ") || "N/A"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs uppercase tracking-wide text-slate-500">Deleted On</p>
+                          <p className="mt-1">{item.deleted_at ? formatDate(item.deleted_at) : "N/A"}</p>
+                        </div>
+                      </div>
+                      <div className="mt-4">
+                        <button
+                          type="button"
+                          onClick={() => restoreAlumni(item.id)}
+                          disabled={updatingId === item.id || daysLeft <= 0}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <FiRotateCcw aria-hidden="true" />
+                          Restore
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </section>
+            </Reveal>
+
+            <Reveal>
+            <section className="hidden overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/30 md:block">
+              <div className="border-b border-slate-200 px-6 py-4">
+                <h2 className="text-lg font-semibold text-slate-900 tabular-nums">
+                  Trash Bin ({filteredTrashedAlumni.length})
+                </h2>
+              </div>
+
+              <div
+                className="table-scroll-region max-h-[38rem] overflow-y-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Deleted alumni profiles table"
+              >
+                <table className="w-full min-w-230">
+                  <caption className="sr-only">Deleted alumni profiles in Trash Bin</caption>
+                  <thead className="sticky top-0 z-10 bg-slate-800 text-left text-sm text-white">
+                    <tr>
+                      <th scope="col" className="px-6 py-4 font-semibold">Alumni</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Program</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Deleted Date</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Remaining</th>
+                      <th scope="col" className="px-6 py-4 font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTrashedAlumni.map((item) => {
+                      const daysLeft = getDaysRemaining(item.deleted_at);
+                      return (
+                        <tr key={item.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
+                          <td className="px-6 py-5">
+                            <p className="font-semibold text-slate-900">{item.full_name}</p>
+                            <p className="text-sm text-slate-600">{item.email}</p>
+                          </td>
+                          <td className="px-6 py-5 text-sm text-slate-700">
+                            {item.programs?.join(", ") || "N/A"}
+                          </td>
+                          <td className="px-6 py-5 text-sm text-slate-600 tabular-nums whitespace-nowrap">
+                            {item.deleted_at ? formatDate(item.deleted_at) : "N/A"}
+                          </td>
+                          <td className="px-6 py-5">
+                            <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 tabular-nums">
+                              {daysLeft} {daysLeft === 1 ? "day" : "days"} left
+                            </span>
+                          </td>
+                          <td className="px-6 py-5">
+                            <button
+                              type="button"
+                              onClick={() => restoreAlumni(item.id)}
+                              disabled={updatingId === item.id || daysLeft <= 0}
+                              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <FiRotateCcw aria-hidden="true" />
+                              Restore
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {filteredTrashedAlumni.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="px-6 py-12 text-center text-sm text-slate-600"
+                        >
+                          Trash Bin is empty.
                         </td>
                       </tr>
                     ) : null}
@@ -1094,7 +1398,7 @@ export default function AdminAlumni() {
                         return (
                           <div className="mt-4">
                             <div className="flex items-center gap-2">
-                              <p className="text-xs uppercase tracking-wide text-slate-500">LinkedIn / Portfolio</p>
+                              <p className="text-xs uppercase tracking-wide text-slate-500">Resume Link</p>
                               <PrivacyTag isPrivate={isPriv("linkedin_url")} />
                             </div>
                             {safeUrl ? (
@@ -1215,42 +1519,14 @@ export default function AdminAlumni() {
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 px-6 py-4 safe-bottom shrink-0 bg-white sm:flex sm:items-center sm:justify-between">
-                <div className="mb-4 sm:mb-0 flex flex-wrap items-center gap-2 text-sm text-slate-700">
-                  <span>Status:</span>
-                  <VerificationStatusBadge status={selectedAlumni.verification_status} />
-                  <GraduateBadge isGraduate={selectedAlumni.is_graduate} />
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAlumni(null)}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openConfirmModal("graduate", selectedAlumni.id, selectedAlumni.full_name, !!selectedAlumni.is_graduate)}
-                    disabled={updatingId === selectedAlumni.id}
-                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
-                      selectedAlumni.is_graduate
-                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                        : "bg-blue-600 text-white hover:bg-blue-700"
-                    }`}
-                  >
-                    {selectedAlumni.is_graduate ? "Unmark Graduate" : "Mark Graduate"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openConfirmModal("delete", selectedAlumni.id, selectedAlumni.full_name)}
-                    disabled={updatingId === selectedAlumni.id}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-                  >
-                    <FiX aria-hidden="true" />
-                    Delete
-                  </button>
-                </div>
+              <div className="border-t border-slate-200 px-6 py-4 safe-bottom shrink-0 bg-white flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAlumni(null)}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Close
+                </button>
               </div>
             </div>
             );
@@ -1266,7 +1542,7 @@ export default function AdminAlumni() {
               : "Confirm Graduate"}
           </h3>
           <p className="mt-4 text-sm text-slate-600 max-w-prose">
-            {confirmModal.action === "delete" && `Are you sure you want to delete the alumni profile for ${confirmModal.fullName}? This cannot be undone.`}
+            {confirmModal.action === "delete" && `Are you sure you want to move the alumni profile for ${confirmModal.fullName} to the Trash Bin? It will be permanently deleted after 30 days.`}
             {confirmModal.action === "graduate" &&
               (confirmModal.isGraduateNow
                 ? `Are you sure you want to unmark ${confirmModal.fullName} as a graduate?`
