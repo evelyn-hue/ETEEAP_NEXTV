@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
     const adminAuth = await requireAdmin(req);
     if (!adminAuth.ok) return adminAuth.response;
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { id } = body;
 
     if (!id) {
@@ -17,21 +17,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error } = await supabaseServer
+    const cleanId = String(id).trim();
+    const deletedAt = new Date().toISOString();
+
+    const { data, error } = await supabaseServer
       .from("alumni_profiles")
-      .delete()
-      .eq("id", id);
+      .update({
+        deleted_at: deletedAt,
+        updated_at: deletedAt,
+      })
+      .eq("id", cleanId)
+      .is("deleted_at", null)
+      .select("id, deleted_at");
 
     if (error) {
-      console.error("Supabase delete error:", error);
+      console.error("Supabase soft-delete error:", error);
       return NextResponse.json(
         { success: false, error: error.message },
         { status: 500 },
       );
     }
 
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Alumni profile not found" },
+        { status: 404 },
+      );
+    }
+
     return NextResponse.json(
-      { success: true, message: "Alumni profile deleted successfully" },
+      {
+        success: true,
+        message: "Alumni profile moved to Trash Bin",
+        data: data[0],
+      },
       { status: 200 },
     );
   } catch (error) {

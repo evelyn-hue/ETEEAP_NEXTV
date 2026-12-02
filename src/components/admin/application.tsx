@@ -21,7 +21,7 @@ import ToastBanner, { type ToastState } from "@/components/shared/Toast";
 import Combobox from "@/components/shared/Combobox";
 import { ALL_DOCUMENTS } from "@/lib/documents";
 
-type DocumentStatus = "Pending" | "Verified" | "Rejected";
+type DocumentStatus = "Pending" | "Verified" | "Needs Revision";
 type FormStatus = "Under Review" | "Approve" | "Reject" | "On Hold" | "Defer" | "Draft" | "Delete";
 
 type DocumentDefinition = {
@@ -129,11 +129,13 @@ function mapRowToApplication(row: FormRow): ApplicationRecord {
 
   const documents = baseDocuments.map((doc) => {
     const approval = approvalMap.get(doc.id);
-    const rawStatus = approval?.status;
+    const rawStatus = String(approval?.status ?? "").trim();
     const status: DocumentStatus =
-      rawStatus === "Verified" || rawStatus === "Rejected" || rawStatus === "Pending"
-        ? rawStatus
-        : "Pending";
+      rawStatus === "Verified"
+        ? "Verified"
+        : rawStatus === "Needs Revision" || rawStatus === "Rejected"
+          ? "Needs Revision"
+          : "Pending";
 
     return {
       id: doc.id,
@@ -166,7 +168,7 @@ function StatusPill({ status }: { status: DocumentStatus | FormStatus }) {
       ? "bg-green-100 text-green-800"
       : status === "On Hold"
         ? "bg-amber-100 text-amber-800"
-        : status === "Rejected" || status === "Reject"
+        : status === "Needs Revision" || status === "Reject"
           ? "bg-red-100 text-red-800"
           : status === "Delete"
             ? "bg-slate-200 text-slate-700"
@@ -269,6 +271,8 @@ function DocumentCard({
   onRemarkSave,
   isSaving,
   disabled,
+  selected = false,
+  onSelectToggle,
 }: {
   document: DocumentItem;
   onStatusChange: (status: DocumentStatus, remark: string) => void;
@@ -276,13 +280,31 @@ function DocumentCard({
   onRemarkSave: (remark: string) => void;
   isSaving?: boolean;
   disabled?: boolean;
+  selected?: boolean;
+  onSelectToggle?: () => void;
 }) {
   const reduced = useReducedMotion();
   return (
-    <motion.div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" whileHover={reduced ? undefined : { y: -2 }}>
+    <motion.div
+      className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors ${
+        selected ? "border-blue-500 ring-2 ring-blue-500/20" : "border-slate-200"
+      }`}
+      whileHover={reduced ? undefined : { y: -2 }}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-slate-900">{document.label}</p>
+        <div className="flex items-start gap-2.5">
+          {onSelectToggle ? (
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={onSelectToggle}
+              disabled={disabled}
+              aria-label={`Select ${document.label}`}
+              className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+            />
+          ) : null}
+          <div>
+            <p className="text-sm font-semibold text-slate-900">{document.label}</p>
           {document.note ? (
             <p className="mt-1 text-xs text-slate-600">{document.note}</p>
           ) : null}
@@ -295,6 +317,7 @@ function DocumentCard({
               Optional
             </p>
           )}
+        </div>
         </div>
         <StatusPill status={document.status} />
       </div>
@@ -330,19 +353,27 @@ function DocumentCard({
           type="button"
           onClick={() => onStatusChange("Verified", document.remark)}
           disabled={disabled}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            document.status === "Verified"
+              ? "bg-green-700 ring-2 ring-green-500/40"
+              : "bg-green-600 hover:bg-green-700"
+          }`}
         >
           <Check size={16} aria-hidden="true" />
-          Approve
+          Verify
         </button>
         <button
           type="button"
-          onClick={() => onStatusChange("Rejected", document.remark)}
+          onClick={() => onStatusChange("Needs Revision", document.remark)}
           disabled={disabled}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            document.status === "Needs Revision"
+              ? "bg-amber-600 ring-2 ring-amber-500/40"
+              : "bg-amber-500 hover:bg-amber-600"
+          }`}
         >
           <Clock size={16} aria-hidden="true" />
-          On Hold
+          Needs Revision
         </button>
       </div>
 
@@ -389,6 +420,7 @@ export default function Application() {
   const [adminEmail, setAdminEmail] = useState("");
   const [selectedApplication, setSelectedApplication] =
     useState<ApplicationRecord | null>(null);
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
   const [savingRemark, setSavingRemark] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -668,6 +700,73 @@ export default function Application() {
     void patchDocument();
   };
 
+  const bulkUpdateDocumentStatus = (
+    applicationId: number,
+    documentIds: string[],
+    status: DocumentStatus
+  ) => {
+    if (documentIds.length === 0) return;
+
+    const prevApps = applications;
+    const prevSelected = selectedApplication;
+    const idSet = new Set(documentIds);
+
+    const patchDocsLocal = (docs: DocumentItem[]) =>
+      docs.map((doc) => (idSet.has(doc.id) ? { ...doc, status } : doc));
+
+    setApplications((prev) =>
+      prev.map((item) =>
+        item.id === applicationId ? { ...item, documents: patchDocsLocal(item.documents) } : item
+      )
+    );
+    setSelectedApplication((prev) =>
+      prev && prev.id === applicationId
+        ? { ...prev, documents: patchDocsLocal(prev.documents) }
+        : prev
+    );
+
+    const patchBulkDocuments = async () => {
+      try {
+        const response = await fetch(apiLinks.retrieve_data, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id: applicationId,
+            documentIds,
+            documentStatus: status,
+            reviewedBy: adminEmail,
+          }),
+        });
+
+        const payload = (await response.json().catch(() => null)) as
+          | { success?: boolean; message?: FormRow; error?: string }
+          | null;
+
+        if (!response.ok || !payload?.success || !payload.message) {
+          setApplications(prevApps);
+          setSelectedApplication(prevSelected);
+          showToast(payload?.error || "Failed to update selected documents.", "error");
+          return;
+        }
+
+        syncApplication(mapRowToApplication(payload.message));
+        setSelectedDocIds([]);
+        showToast(
+          `${documentIds.length} document${documentIds.length > 1 ? "s" : ""} marked as ${status}.`,
+          "success"
+        );
+      } catch {
+        setApplications(prevApps);
+        setSelectedApplication(prevSelected);
+        showToast("Failed to update selected documents.", "error");
+      }
+    };
+
+    void patchBulkDocuments();
+  };
+
   const updateDocumentRemark = (
     applicationId: number,
     documentId: string,
@@ -783,8 +882,8 @@ export default function Application() {
     document: DocumentItem,
     status: DocumentStatus,
   ) => {
-    const verb = status === "Verified" ? "approve" : "put on hold";
-    const label = status === "Verified" ? "Approve" : "On Hold";
+    const verb = status === "Verified" ? "verify" : "mark as needs revision";
+    const label = status === "Verified" ? "Verify" : "Needs Revision";
     openConfirmation({
       title: `${label} Document`,
       message: `Are you sure you want to ${verb} the document "${document.label}" for ${applicantName}?`,
@@ -792,6 +891,29 @@ export default function Application() {
       cancelLabel: "Cancel",
       execute: () => updateDocumentStatus(applicationId, document.id, status, document.remark),
     });
+  };
+
+  const requestBulkDocumentStatusChange = (
+    application: ApplicationRecord,
+    documentIds: string[],
+    status: DocumentStatus
+  ) => {
+    if (documentIds.length === 0) return;
+    const verb = status === "Verified" ? "verify" : "mark as needs revision";
+    const label = status === "Verified" ? "Verify" : "Needs Revision";
+    openConfirmation({
+      title: `Bulk ${label} Documents`,
+      message: `Are you sure you want to ${verb} ${documentIds.length} selected document${documentIds.length > 1 ? "s" : ""} for ${application.applicant}?`,
+      confirmLabel: label,
+      cancelLabel: "Cancel",
+      execute: () => bulkUpdateDocumentStatus(application.id, documentIds, status),
+    });
+  };
+
+  const toggleDocSelection = (docId: string) => {
+    setSelectedDocIds((prev) =>
+      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+    );
   };
 
   const isGraduate = (email?: string) =>
@@ -978,14 +1100,14 @@ export default function Application() {
 
               <div className="mt-4">
                 <ApplicationActions
-                  onView={() => { setSelectedApplication(item); setGraduationYear(""); }}
+                  onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setGraduationYear(""); }}
                   onAccept={() => requestApplicationStatusChange(item, "Approve")}
                   onOnHold={() => requestApplicationStatusChange(item, "On Hold")}
                   onDelete={() => requestApplicationDelete(item)}
                   onRestore={() => requestApplicationStatusChange(item, "Under Review")}
                   currentStatus={item.status}
                   isDeleted={item.status === "Delete"}
-                  hasRejectedDocs={item.documents.some((doc) => doc.status === "Rejected")}
+                  hasRejectedDocs={item.documents.some((doc) => doc.status === "Needs Revision")}
                 />
               </div>
             </article>
@@ -1052,14 +1174,14 @@ export default function Application() {
                     </td>
                     <td className="px-6 py-5">
                       <ApplicationActions
-                        onView={() => { setSelectedApplication(item); setGraduationYear(""); }}
+                        onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setGraduationYear(""); }}
                         onAccept={() => requestApplicationStatusChange(item, "Approve")}
                         onOnHold={() => requestApplicationStatusChange(item, "On Hold")}
                         onDelete={() => requestApplicationDelete(item)}
                         onRestore={() => requestApplicationStatusChange(item, "Under Review")}
                         currentStatus={item.status}
                         isDeleted={item.status === "Delete"}
-                        hasRejectedDocs={item.documents.some((doc) => doc.status === "Rejected")}
+                        hasRejectedDocs={item.documents.some((doc) => doc.status === "Needs Revision")}
                       />
                     </td>
                   </tr>
@@ -1072,7 +1194,7 @@ export default function Application() {
 
         <Modal
           open={Boolean(selectedApplication)}
-          onClose={() => setSelectedApplication(null)}
+          onClose={() => { setSelectedApplication(null); setSelectedDocIds([]); }}
           variant="sheet"
           size="xl"
           labelledBy="admin-app-review-title"
@@ -1152,23 +1274,86 @@ export default function Application() {
                   </aside>
 
                   <section className="space-y-4">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-lg font-semibold text-slate-900">
                           Documents
                         </h3>
                         <p className="text-sm text-slate-600">
-                          Verify, reject, and add remarks per document.
+                          Verify, request revisions, and add remarks per document.
                         </p>
                       </div>
                       <StatusPill status={selectedApplication.status} />
                     </div>
+
+                    {selectedApplication.status !== "Approve" &&
+                    selectedApplication.status !== "Reject" ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={
+                                selectedApplication.documents.length > 0 &&
+                                selectedDocIds.length === selectedApplication.documents.length
+                              }
+                              onChange={() => {
+                                if (selectedDocIds.length === selectedApplication.documents.length) {
+                                  setSelectedDocIds([]);
+                                } else {
+                                  setSelectedDocIds(selectedApplication.documents.map((d) => d.id));
+                                }
+                              }}
+                              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            Select All
+                          </label>
+                          <span className="text-xs font-medium text-slate-600 tabular-nums">
+                            {selectedDocIds.length} selected
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={selectedDocIds.length === 0}
+                            onClick={() =>
+                              requestBulkDocumentStatusChange(
+                                selectedApplication,
+                                selectedDocIds,
+                                "Verified"
+                              )
+                            }
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            Verify Selected
+                          </button>
+                          <button
+                            type="button"
+                            disabled={selectedDocIds.length === 0}
+                            onClick={() =>
+                              requestBulkDocumentStatusChange(
+                                selectedApplication,
+                                selectedDocIds,
+                                "Needs Revision"
+                              )
+                            }
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Clock size={14} aria-hidden="true" />
+                            Needs Revision Selected
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
 
                     <div className="grid gap-4 md:grid-cols-2">
                       {selectedApplication.documents.map((document) => (
                         <DocumentCard
                           key={document.id}
                           document={document}
+                          selected={selectedDocIds.includes(document.id)}
+                          onSelectToggle={() => toggleDocSelection(document.id)}
                           onStatusChange={(status) =>
                             requestDocumentStatusChange(
                               selectedApplication.id,
@@ -1201,8 +1386,7 @@ export default function Application() {
                           isSaving={savingRemark === `${selectedApplication.id}-${document.id}`}
                           disabled={
                             selectedApplication.status === "Approve" ||
-                            selectedApplication.status === "Reject" ||
-                            document.status === "Verified"
+                            selectedApplication.status === "Reject"
                           }
                         />
                       ))}
