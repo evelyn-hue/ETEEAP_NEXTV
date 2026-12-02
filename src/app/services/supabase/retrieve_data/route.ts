@@ -349,8 +349,8 @@ export async function PATCH(params: NextRequest) {
       if (currentRow.email && currentRow.applicantName && nextEntry.remark) {
         try {
           await sendStatusEmail(
-            currentRow.email,
-            currentRow.applicantName,
+            String(currentRow.email),
+            String(currentRow.applicantName),
             nextEntry.status === "Needs Revision" ? "On Hold" : nextEntry.status,
             `Document: ${documentKeyToLabel(nextEntry.documentId)}. Remark: ${nextEntry.remark}`
           );
@@ -361,7 +361,9 @@ export async function PATCH(params: NextRequest) {
     }
 
     const approvalMap = new Map(approvals.map((entry) => [entry.documentId, entry.status]));
-    const civilStatus = await getApplicantCivilStatus(currentRow.email);
+    const civilStatus = await getApplicantCivilStatus(
+      currentRow.email ? String(currentRow.email) : null
+    );
     const isMarried = civilStatus.toLowerCase() === "married";
     const isBusinessOwner =
       String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes" ||
@@ -429,7 +431,12 @@ export async function PATCH(params: NextRequest) {
             nextStatus === "On Hold"
               ? "Your application is currently being reviewed by the administrator. Verification may take 3–7 business days. Please wait while your application is being processed."
               : `Your application status has been updated to ${nextStatus} by the administrator.`;
-          await sendStatusEmail(currentRow.email, currentRow.applicantName, nextStatus, emailDetails);
+          await sendStatusEmail(
+            String(currentRow.email),
+            String(currentRow.applicantName),
+            nextStatus,
+            emailDetails
+          );
         } catch {
           console.error("Failed to send status email to", currentRow.email);
         }
