@@ -43,11 +43,14 @@ interface Application {
   [key: string]: string | undefined;
 }
 
+type DocumentApprovalStatus = "Pending" | "Verified" | "Needs Revision";
+
 interface MyApplicationResponse {
   success: boolean;
   data: Application | null;
   remarks?: Record<string, { remark: string }>;
   verified?: Record<string, boolean>;
+  documentStatuses?: Record<string, DocumentApprovalStatus>;
   meta?: {
     requiredDocumentCount: number;
     requiredUploadedCount: number;
@@ -109,6 +112,7 @@ export default function ApplicationStatus() {
   const [app, setApp] = useState<Application | null>(null);
   const [remarks, setRemarks] = useState<Record<string, { remark: string }>>({});
   const [verified, setVerified] = useState<Record<string, boolean>>({});
+  const [documentStatuses, setDocumentStatuses] = useState<Record<string, DocumentApprovalStatus>>({});
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
   const [fileInputs, setFileInputs] = useState<Record<string, File | null>>({});
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -169,6 +173,7 @@ export default function ApplicationStatus() {
         setApp(payload.data);
         setRemarks(payload.remarks || {});
         setVerified(payload.verified || {});
+        setDocumentStatuses(payload.documentStatuses || {});
       }
     } catch (err) {
       if ((err as DOMException).name === "AbortError") {
@@ -358,7 +363,9 @@ export default function ApplicationStatus() {
   const requiredUploadedCount = requiredDocuments.filter((document) => app?.[document.key]).length;
   const uploadedCount = DOCUMENTS.filter((document) => app?.[document.key]).length;
   const missingCount = DOCUMENTS.filter((document) => !app?.[document.key]).length;
-  const verifiedCount = Object.values(verified).filter(Boolean).length;
+  const verifiedCount = DOCUMENTS.filter(
+    (doc) => documentStatuses[doc.key] === "Verified" || verified[`${doc.key}_verified`]
+  ).length;
   const progressPercentage = requiredDocuments.length > 0
     ? Math.round((requiredUploadedCount / requiredDocuments.length) * 100)
     : 0;
@@ -495,6 +502,7 @@ export default function ApplicationStatus() {
 
   const statusLower = String(app.form_status || "").toLowerCase();
   const hasRemarks = Object.keys(remarks).length > 0;
+  const hasNeedsRevision = Object.values(documentStatuses).some((s) => s === "Needs Revision");
   const isUnderReview = statusLower === "under review";
   const isOnHoldStatus = statusLower === "on hold";
   const isLocked =
@@ -516,10 +524,11 @@ export default function ApplicationStatus() {
     ) {
       return false;
     }
-    if (verified[`${key}_verified`]) return false;
-    if (remarks[key]?.remark) return true;
+    const docStatus = documentStatuses[key];
+    if (docStatus === "Verified" || verified[`${key}_verified`]) return false;
+    if (docStatus === "Needs Revision" || remarks[key]?.remark) return true;
     if (isLocked) return false;
-    if (hasRemarks) return Boolean(remarks[key]?.remark);
+    if (hasRemarks || hasNeedsRevision) return false;
     return true;
   };
 
@@ -767,7 +776,9 @@ export default function ApplicationStatus() {
             const d = DOCUMENTS[activeIndex];
               const val = app[d.key];
               const remark = remarks[d.key]?.remark || null;
-              const isVerified = verified[`${d.key}_verified`];
+              const docStatus = documentStatuses[d.key] ?? "Pending";
+              const isVerified = docStatus === "Verified" || verified[`${d.key}_verified`];
+              const needsRevision = docStatus === "Needs Revision" || Boolean(remark);
 
               const getDocIcon = () => {
                 if (d.key.includes("picture")) return <Image className="w-5 h-5" />;
@@ -827,15 +838,15 @@ export default function ApplicationStatus() {
                           <CheckCircle className="w-3 h-3" />
                           Verified
                         </span>
-                      ) : remark ? (
+                      ) : needsRevision ? (
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
                           <XCircle className="w-3 h-3" />
                           Needs Revision
                         </span>
                       ) : val ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                          <CheckCircle className="w-3 h-3" />
-                          Uploaded
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                          <Clock className="w-3 h-3" />
+                          Pending
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">

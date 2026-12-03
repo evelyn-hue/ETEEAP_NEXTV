@@ -6,15 +6,50 @@ import {
   normalizeAlumniProfile,
 } from "@/lib/alumni";
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST204" || error.code === "42703") return true;
+  const msg = error.message ?? "";
+  return /column .* does not exist|Could not find the .* column/i.test(msg);
+}
+
+async function purgeExpiredTrash(): Promise<void> {
+  const cutoffIso = new Date(Date.now() - THIRTY_DAYS_MS).toISOString();
+  const { error } = await supabaseServer
+    .from("alumni_profiles")
+    .delete()
+    .not("deleted_at", "is", null)
+    .lt("deleted_at", cutoffIso);
+
+  if (error && !isMissingColumnError(error)) {
+    console.error("Supabase trash purge error:", error);
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const caller = await verifySession(req);
     const isCallerAdmin = isAdminUser(caller);
+    const body = await req.json().catch(() => ({}));
+    const fetchTrash = isCallerAdmin && Boolean(body?.trash);
+
+    await purgeExpiredTrash();
 
     let query = supabaseServer
       .from("alumni_profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .select("*");
+
+    if (fetchTrash) {
+      query = query
+        .not("deleted_at", "is", null)
+        .order("deleted_at", { ascending: false });
+    } else {
+      query = query
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false });
+    }
 
     // Public/non-admin callers only get verified, non-private alumni
     if (!isCallerAdmin) {
@@ -23,7 +58,27 @@ export async function POST(req: NextRequest) {
         .or("visibility.is.null,visibility.neq.private");
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+
+    if (error && isMissingColumnError(error)) {
+      if (fetchTrash) {
+        return NextResponse.json({ success: true, data: [] }, { status: 200 });
+      }
+      let fallbackQuery = supabaseServer
+        .from("alumni_profiles")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!isCallerAdmin) {
+        fallbackQuery = fallbackQuery
+          .eq("verification_status", "verified")
+          .or("visibility.is.null,visibility.neq.private");
+      }
+
+      const retry = await fallbackQuery;
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("Supabase select error:", error);
@@ -36,7 +91,8 @@ export async function POST(req: NextRequest) {
     // Normalize, enrich missing profile_picture, and enforce per-field privacy
     const processed = await Promise.all(
       (data || []).map(async (rawRow) => {
-        let profile = normalizeAlumniProfile(rawRow as Record<string, unknown>);
+        const rowRecord = rawRow as Record<string, unknown>;
+        let profile = normalizeAlumniProfile(rowRecord);
 
         if (!profile.profile_picture && profile.email) {
           try {
@@ -62,7 +118,14 @@ export async function POST(req: NextRequest) {
             caller!.email.toLowerCase().trim() ===
               profile.email.toLowerCase().trim());
 
-        return applyPrivacyFilter(profile, { isOwnerOrAdmin });
+        const filtered = applyPrivacyFilter(profile, { isOwnerOrAdmin });
+        if (isCallerAdmin) {
+          return {
+            ...filtered,
+            deleted_at: rowRecord.deleted_at ? String(rowRecord.deleted_at) : null,
+          };
+        }
+        return filtered;
       })
     );
 

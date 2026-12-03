@@ -6,7 +6,6 @@ export const USER_TYPE_OPTIONS = [
 export const SEX_OPTIONS = [
   "Male",
   "Female",
-  "Prefer not to say",
 ] as const;
 
 export const INDUSTRY_OPTIONS = [

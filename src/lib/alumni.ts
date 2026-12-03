@@ -54,6 +54,7 @@ export interface AlumniProfile {
   certificates: string[];
   about_me?: string | null;
   linkedin_url?: string | null;
+  resume_url?: string | null;
 
   // Legacy fields retained for compatibility
   experience?: string | null;
@@ -160,6 +161,7 @@ export const DEFAULT_PRIVACY_SETTINGS: PrivacySettings = {
 export const PRIVACY_FIELD_ALIASES: Record<string, string> = {
   birthday: "date_of_birth",
   nickname: "username",
+  resume_url: "linkedin_url",
 };
 
 export function sanitizeHttpUrl(value?: string | null): string | null {
@@ -356,7 +358,8 @@ export function normalizeAlumniProfile(
     skills: toStringArray(row.skills ?? meta?.skills),
     certificates: toStringArray(row.certificates ?? meta?.certificates),
     about_me: pickStr("about_me") || null,
-    linkedin_url: pickStr("linkedin_url") || null,
+    linkedin_url: pickStr("resume_url") || pickStr("linkedin_url") || null,
+    resume_url: pickStr("resume_url") || pickStr("linkedin_url") || null,
 
     experience: pickStr("experience") || null,
     transformation: rawTransformation,
@@ -401,6 +404,7 @@ const STRING_PRIVACY_FIELDS: Array<keyof AlumniProfile> = [
   "industry_category",
   "about_me",
   "linkedin_url",
+  "resume_url",
 ];
 
 export function applyPrivacyFilter(

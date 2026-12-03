@@ -3,7 +3,6 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { sendStatusEmail } from "@/lib/resend";
 import { requireAuth, isAdminUser } from "@/lib/auth";
 import {
-  ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
   getRequiredDocumentKeys,
 } from "@/lib/documents";
@@ -17,7 +16,14 @@ type FormStatus =
   | "Draft"
   | "Delete";
 
-type DocumentApprovalStatus = "Pending" | "Verified" | "Rejected";
+type DocumentApprovalStatus = "Pending" | "Verified" | "Needs Revision";
+
+function normalizeDocumentStatus(status: unknown): DocumentApprovalStatus {
+  const normalized = String(status ?? "").trim().toLowerCase();
+  if (normalized === "verified") return "Verified";
+  if (normalized === "needs revision" || normalized === "rejected") return "Needs Revision";
+  return "Pending";
+}
 
 type ApprovalEntry = {
   documentId: string;
@@ -56,7 +62,7 @@ function parseApprovals(value: unknown): ApprovalEntry[] {
 
     const obj = item as Record<string, unknown>;
     const documentId = String(obj.documentId ?? "").trim();
-    const status = String(obj.status ?? "Pending") as DocumentApprovalStatus;
+    const status = normalizeDocumentStatus(obj.status);
     if (!documentId) continue;
 
     approvals.push({
@@ -207,7 +213,7 @@ export async function PATCH(params: NextRequest) {
     const reviewingAdmin = caller.email;
 
     const body = await params.json().catch(() => ({}));
-    const { id, form_status, documentId, documentStatus, remark } = body;
+    const { id, form_status, documentId, documentIds, documentStatus, remark } = body;
 
     const rowId = Number(id);
     if (!rowId) {
@@ -238,7 +244,7 @@ export async function PATCH(params: NextRequest) {
         );
       }
       const requested = String(form_status ?? "").toLowerCase().trim();
-      if (requested !== "draft" || documentId || documentStatus || remark) {
+      if (requested !== "draft" || documentId || (Array.isArray(documentIds) && documentIds.length > 0) || documentStatus || remark) {
         return NextResponse.json(
           { success: false, error: "Applicants can only revert their application to Draft" },
           { status: 403 }
@@ -247,87 +253,25 @@ export async function PATCH(params: NextRequest) {
     }
 
     const approvals = parseApprovals(currentRow.forms_approvals);
-    const requestedStatus = String(form_status ?? "").trim();
-    const normalizedRequestedStatus = requestedStatus.toLowerCase();
 
-    if (documentId) {
-      const nextEntry: ApprovalEntry = {
-        documentId: String(documentId),
-        status:
-          String(documentStatus ?? "Pending") === "Verified"
-            ? "Verified"
-            : String(documentStatus ?? "Pending") === "Rejected"
-            ? "Rejected"
-            : "Pending",
-        remark: String(remark ?? ""),
-        reviewedBy: reviewingAdmin,
-        reviewedAt: new Date().toISOString(),
-      };
-
-      const existingIndex = approvals.findIndex((entry) => entry.documentId === nextEntry.documentId);
-      if (existingIndex >= 0) {
-        approvals[existingIndex] = nextEntry;
-      } else {
-        approvals.push(nextEntry);
-      }
-
-      await insertActivityLog(
-        reviewingAdmin,
-        nextEntry.status === "Verified"
-          ? "Verify Document"
-          : nextEntry.status === "Rejected"
-          ? "Reject Document"
-          : "Update Document",
-        `Form #${rowId} (${String(currentRow.applicantName ?? currentRow.email ?? "Unknown")}) ${documentKeyToLabel(nextEntry.documentId)} marked as ${nextEntry.status}${nextEntry.remark ? `. Remark: ${nextEntry.remark}` : ""}`
+    if (Array.isArray(documentIds) && documentIds.length > 0) {
+      const targetDocIds = Array.from(
+        new Set(documentIds.map((item) => String(item ?? "").trim()).filter(Boolean))
       );
+      const bulkStatus = normalizeDocumentStatus(documentStatus);
+      const nowIso = new Date().toISOString();
 
-      if (currentRow.email) {
-        await insertActivityLog(
-          String(currentRow.email),
-          nextEntry.status === "Verified"
-            ? "Verify Document"
-            : nextEntry.status === "Rejected"
-            ? "Reject Document"
-            : "Update Document",
-          `Your ${documentKeyToLabel(nextEntry.documentId)} was ${nextEntry.status.toLowerCase()} by ${reviewingAdmin.split("@")[0]}${nextEntry.remark ? `. Remark: ${nextEntry.remark}` : ""}`
-        );
-      }
-
-      if (currentRow.email && currentRow.applicantName && nextEntry.remark) {
-        try {
-          await sendStatusEmail(
-            currentRow.email,
-            currentRow.applicantName,
-            nextEntry.status === "Rejected" ? "On Hold" : nextEntry.status,
-            `Document: ${documentKeyToLabel(nextEntry.documentId)}. Remark: ${nextEntry.remark}`
-          );
-        } catch {
-          console.error("Failed to send document remark email to", currentRow.email);
-        }
-      }
-    } else if (
-      normalizedRequestedStatus === "approve" ||
-      normalizedRequestedStatus === "approved" ||
-      normalizedRequestedStatus === "reject" ||
-      normalizedRequestedStatus === "rejected"
-    ) {
-      const bulkStatus =
-        normalizedRequestedStatus === "approve" || normalizedRequestedStatus === "approved"
-          ? "Verified"
-          : "Rejected";
-
-      for (const doc of ALL_DOCUMENTS) {
-        if (!currentRow[doc.key]) continue;
-
+      for (const targetDocId of targetDocIds) {
+        const existingIndex = approvals.findIndex((entry) => entry.documentId === targetDocId);
+        const existingEntry = existingIndex >= 0 ? approvals[existingIndex] : undefined;
         const nextEntry: ApprovalEntry = {
-          documentId: doc.key,
+          documentId: targetDocId,
           status: bulkStatus,
-          remark: String(remark ?? ""),
+          remark: remark !== undefined ? String(remark ?? "") : (existingEntry?.remark ?? ""),
           reviewedBy: reviewingAdmin,
-          reviewedAt: new Date().toISOString(),
+          reviewedAt: nowIso,
         };
 
-        const existingIndex = approvals.findIndex((entry) => entry.documentId === nextEntry.documentId);
         if (existingIndex >= 0) {
           approvals[existingIndex] = nextEntry;
         } else {
@@ -335,23 +279,91 @@ export async function PATCH(params: NextRequest) {
         }
       }
 
+      if (targetDocIds.length > 0) {
+        const docLabels = targetDocIds.map(documentKeyToLabel).join(", ");
+        const actionLabel =
+          bulkStatus === "Verified"
+            ? "Verify Document"
+            : bulkStatus === "Needs Revision"
+            ? "Needs Revision Document"
+            : "Update Document";
+
+        await insertActivityLog(
+          reviewingAdmin,
+          actionLabel,
+          `Form #${rowId} (${String(currentRow.applicantName ?? currentRow.email ?? "Unknown")}) selected documents (${docLabels}) marked as ${bulkStatus}`
+        );
+
+        if (currentRow.email) {
+          await insertActivityLog(
+            String(currentRow.email),
+            actionLabel,
+            `Selected documents (${docLabels}) were marked as ${bulkStatus} by ${reviewingAdmin.split("@")[0]}.`
+          );
+        }
+      }
+    } else if (documentId) {
+      const targetDocId = String(documentId).trim();
+      const existingIndex = approvals.findIndex((entry) => entry.documentId === targetDocId);
+      const existingEntry = existingIndex >= 0 ? approvals[existingIndex] : undefined;
+      const nextStatusForDoc: DocumentApprovalStatus =
+        documentStatus !== undefined
+          ? normalizeDocumentStatus(documentStatus)
+          : (existingEntry?.status ?? "Pending");
+
+      const nextEntry: ApprovalEntry = {
+        documentId: targetDocId,
+        status: nextStatusForDoc,
+        remark: remark !== undefined ? String(remark ?? "") : (existingEntry?.remark ?? ""),
+        reviewedBy: reviewingAdmin,
+        reviewedAt: new Date().toISOString(),
+      };
+
+      if (existingIndex >= 0) {
+        approvals[existingIndex] = nextEntry;
+      } else {
+        approvals.push(nextEntry);
+      }
+
+      const actionLabel =
+        nextEntry.status === "Verified"
+          ? "Verify Document"
+          : nextEntry.status === "Needs Revision"
+          ? "Needs Revision Document"
+          : "Update Document";
+
       await insertActivityLog(
         reviewingAdmin,
-        bulkStatus === "Verified" ? "Verify Document" : "Reject Document",
-        `Form #${rowId} (${String(currentRow.applicantName ?? currentRow.email ?? "Unknown")}) all uploaded documents marked as ${bulkStatus}`
+        actionLabel,
+        `Form #${rowId} (${String(currentRow.applicantName ?? currentRow.email ?? "Unknown")}) ${documentKeyToLabel(nextEntry.documentId)} marked as ${nextEntry.status}${nextEntry.remark ? `. Remark: ${nextEntry.remark}` : ""}`
       );
 
       if (currentRow.email) {
         await insertActivityLog(
           String(currentRow.email),
-          bulkStatus === "Verified" ? "Verify Document" : "Reject Document",
-          `All uploaded documents for your application were marked as ${bulkStatus} by ${reviewingAdmin.split("@")[0]}.`
+          actionLabel,
+          `Your ${documentKeyToLabel(nextEntry.documentId)} was marked as ${nextEntry.status} by ${reviewingAdmin.split("@")[0]}${nextEntry.remark ? `. Remark: ${nextEntry.remark}` : ""}`
         );
+      }
+
+      if (currentRow.email && currentRow.applicantName && nextEntry.remark) {
+        try {
+          await sendStatusEmail(
+            String(currentRow.email),
+            String(currentRow.applicantName),
+            nextEntry.status === "Needs Revision" ? "On Hold" : nextEntry.status,
+            `Document: ${documentKeyToLabel(nextEntry.documentId)}. Remark: ${nextEntry.remark}`
+          );
+        } catch {
+          console.error("Failed to send document remark email to", currentRow.email);
+        }
       }
     }
 
     const approvalMap = new Map(approvals.map((entry) => [entry.documentId, entry.status]));
-    const civilStatus = await getApplicantCivilStatus(currentRow.email);
+    const civilStatus = await getApplicantCivilStatus(
+      currentRow.email ? String(currentRow.email) : null
+    );
     const isMarried = civilStatus.toLowerCase() === "married";
     const isBusinessOwner =
       String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes" ||
@@ -373,7 +385,7 @@ export async function PATCH(params: NextRequest) {
       nextStatus = "Approve";
     }
 
-    if (nextStatus === "Approve" && approvals.some((entry) => entry.status === "Rejected")) {
+    if (nextStatus === "Approve" && approvals.some((entry) => entry.status === "Needs Revision")) {
       return NextResponse.json(
         { success: false, error: "Applicant must fix remarked files before approval" },
         { status: 400 }
@@ -419,7 +431,12 @@ export async function PATCH(params: NextRequest) {
             nextStatus === "On Hold"
               ? "Your application is currently being reviewed by the administrator. Verification may take 3–7 business days. Please wait while your application is being processed."
               : `Your application status has been updated to ${nextStatus} by the administrator.`;
-          await sendStatusEmail(currentRow.email, currentRow.applicantName, nextStatus, emailDetails);
+          await sendStatusEmail(
+            String(currentRow.email),
+            String(currentRow.applicantName),
+            nextStatus,
+            emailDetails
+          );
         } catch {
           console.error("Failed to send status email to", currentRow.email);
         }

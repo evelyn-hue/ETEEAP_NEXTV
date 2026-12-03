@@ -22,6 +22,19 @@ import {
   normalizeVerificationStatus,
 } from "@/lib/alumni";
 
+function getLastNameSortKey(person: AlumniProfile): string {
+  const explicitLast = (person.last_name ?? "").trim();
+  if (explicitLast) return explicitLast.toLowerCase();
+  const full = (person.full_name ?? "").trim();
+  if (full) {
+    const parts = full.split(/\s+/).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1].toLowerCase();
+    }
+  }
+  return (person.first_name ?? person.username ?? "").trim().toLowerCase();
+}
+
 export default function AlumniFeedPage() {
   const {
     email: authEmail,
@@ -132,6 +145,14 @@ export default function AlumniFeedPage() {
       const matchesYear = !selectedYear || publicYear === selectedYear;
 
       return matchesSearch && matchesProgram && matchesYear;
+    }).sort((a, b) => {
+      const lastCmp = getLastNameSortKey(a).localeCompare(getLastNameSortKey(b), undefined, {
+        sensitivity: "base",
+      });
+      if (lastCmp !== 0) return lastCmp;
+      const firstA = (a.first_name ?? a.full_name ?? "").trim();
+      const firstB = (b.first_name ?? b.full_name ?? "").trim();
+      return firstA.localeCompare(firstB, undefined, { sensitivity: "base" });
     });
   }, [alumni, searchQuery, selectedProgram, selectedYear]);
 
@@ -221,13 +242,13 @@ export default function AlumniFeedPage() {
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(200px,260px)_minmax(170px,210px)] mt-4">
               <div>
                 <label htmlFor="alumni-search" className="sr-only">
-                  Search alumni by name, position, or company
+                  Search alumni by name
                 </label>
                 <input
                   id="alumni-search"
                   type="search"
                   className="w-full min-h-11 border border-slate-300 rounded-lg px-4 py-2 bg-white text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-                  placeholder="Search alumni by name, position, or company"
+                  placeholder="Search alumni by name"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />

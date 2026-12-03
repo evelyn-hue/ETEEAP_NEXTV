@@ -15,6 +15,9 @@ import {
   XCircle,
   Plus,
   Trash2,
+  X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import Fetch_to from "@/utilities/Fetch_to";
 import { useAuth } from "@/context/AuthContext";
@@ -159,6 +162,18 @@ export default function JoinAlumniPage() {
   const [loading, setLoading] = useState(false);
   const [uploadingPicture, setUploadingPicture] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+
+  // Image Cropping & Adjustment modal state
+  const CROP_VIEW_SIZE = 280;
+  const CROP_EXPORT_SIZE = 512;
+  const [showCropModal, setShowCropModal] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
+  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
+  const cropCanvasRef = useRef<HTMLCanvasElement>(null);
+  const cropImgRef = useRef<HTMLImageElement | null>(null);
+  const cropDragStartRef = useRef<{ x: number; y: number; origX: number; origY: number } | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [existingProfile, setExistingProfile] = useState<"checking" | "none" | "exists">("checking");
@@ -291,8 +306,8 @@ export default function JoinAlumniPage() {
             if (Array.isArray(active.certificates)) {
               setCertificates(active.certificates.map(String));
             }
-            setAboutMe(active.about_me || active.experience || "");
-            setLinkedinUrl(active.linkedin_url || "");
+            setAboutMe((active.about_me || active.experience || "").slice(0, 250));
+            setLinkedinUrl(active.resume_url || active.linkedin_url || "");
             setPrivacySettings(mergePrivacySettings(active.privacy_settings));
             setIsAutoFilled(true);
           } else {
@@ -370,16 +385,200 @@ export default function JoinAlumniPage() {
     setPrivacySettings((prev) => ({ ...prev, [field]: next }));
   };
 
-  const handlePictureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const clampCropOffset = (
+    rawX: number,
+    rawY: number,
+    zoom: number,
+    img: HTMLImageElement | null
+  ) => {
+    if (!img || !img.naturalWidth || !img.naturalHeight) {
+      return { x: 0, y: 0 };
+    }
+    const baseScale = Math.max(
+      CROP_VIEW_SIZE / img.naturalWidth,
+      CROP_VIEW_SIZE / img.naturalHeight
+    );
+    const scale = baseScale * zoom;
+    const drawW = img.naturalWidth * scale;
+    const drawH = img.naturalHeight * scale;
+    const maxX = Math.max(0, (drawW - CROP_VIEW_SIZE) / 2);
+    const maxY = Math.max(0, (drawH - CROP_VIEW_SIZE) / 2);
+    return {
+      x: Math.min(maxX, Math.max(-maxX, rawX)),
+      y: Math.min(maxY, Math.max(-maxY, rawY)),
+    };
+  };
+
+  useEffect(() => {
+    if (!showCropModal || !cropImageSrc) return;
+    const img = new window.Image();
+    img.onload = () => {
+      cropImgRef.current = img;
+      setCropZoom(1);
+      setCropOffset({ x: 0, y: 0 });
+    };
+    img.src = cropImageSrc;
+    return () => {
+      cropImgRef.current = null;
+    };
+  }, [showCropModal, cropImageSrc]);
+
+  useEffect(() => {
+    if (!showCropModal) return;
+    const canvas = cropCanvasRef.current;
+    const img = cropImgRef.current;
+    if (!canvas || !img || !img.naturalWidth || !img.naturalHeight) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const baseScale = Math.max(
+      CROP_VIEW_SIZE / img.naturalWidth,
+      CROP_VIEW_SIZE / img.naturalHeight
+    );
+    const scale = baseScale * cropZoom;
+    const drawW = img.naturalWidth * scale;
+    const drawH = img.naturalHeight * scale;
+    const clamped = clampCropOffset(cropOffset.x, cropOffset.y, cropZoom, img);
+    const drawX = (CROP_VIEW_SIZE - drawW) / 2 + clamped.x;
+    const drawY = (CROP_VIEW_SIZE - drawH) / 2 + clamped.y;
+
+    ctx.clearRect(0, 0, CROP_VIEW_SIZE, CROP_VIEW_SIZE);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, CROP_VIEW_SIZE, CROP_VIEW_SIZE);
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+    // Subtle circular crop guide overlay
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, CROP_VIEW_SIZE, CROP_VIEW_SIZE);
+    ctx.arc(CROP_VIEW_SIZE / 2, CROP_VIEW_SIZE / 2, CROP_VIEW_SIZE / 2 - 4, 0, Math.PI * 2, true);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.fill("evenodd");
+
+    ctx.beginPath();
+    ctx.arc(CROP_VIEW_SIZE / 2, CROP_VIEW_SIZE / 2, CROP_VIEW_SIZE / 2 - 4, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }, [showCropModal, cropImageSrc, cropZoom, cropOffset]);
+
+  const handlePictureSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !email) return;
+    e.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMessage("Only image files (JPG, PNG, WebP) are allowed.");
+      return;
+    }
+
+    setErrorMessage("");
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setCropImageSrc(objectUrl);
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+    setShowCropModal(true);
+  };
+
+  const handleCancelCrop = () => {
+    if (uploadingPicture) return;
+    setShowCropModal(false);
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+  };
+
+  const handleCropPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDraggingCrop(true);
+    cropDragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      origX: cropOffset.x,
+      origY: cropOffset.y,
+    };
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDraggingCrop || !cropDragStartRef.current) return;
+    const dx = e.clientX - cropDragStartRef.current.x;
+    const dy = e.clientY - cropDragStartRef.current.y;
+    const next = clampCropOffset(
+      cropDragStartRef.current.origX + dx,
+      cropDragStartRef.current.origY + dy,
+      cropZoom,
+      cropImgRef.current
+    );
+    setCropOffset(next);
+  };
+
+  const handleCropPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setIsDraggingCrop(false);
+    cropDragStartRef.current = null;
+  };
+
+  const handleUploadCroppedPicture = async () => {
+    const img = cropImgRef.current;
+    const targetEmail = (email || authEmail || "").trim();
+    if (!img || !targetEmail) {
+      setErrorMessage("Email is required before uploading a profile picture.");
+      return;
+    }
 
     setUploadingPicture(true);
     setErrorMessage("");
     try {
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = CROP_EXPORT_SIZE;
+      exportCanvas.height = CROP_EXPORT_SIZE;
+      const ctx = exportCanvas.getContext("2d");
+      if (!ctx) throw new Error("Unable to initialize image cropper.");
+
+      const baseScale = Math.max(
+        CROP_VIEW_SIZE / img.naturalWidth,
+        CROP_VIEW_SIZE / img.naturalHeight
+      );
+      const scale = baseScale * cropZoom;
+      const drawW = img.naturalWidth * scale;
+      const drawH = img.naturalHeight * scale;
+      const clamped = clampCropOffset(cropOffset.x, cropOffset.y, cropZoom, img);
+      const drawX = (CROP_VIEW_SIZE - drawW) / 2 + clamped.x;
+      const drawY = (CROP_VIEW_SIZE - drawH) / 2 + clamped.y;
+      const ratio = CROP_EXPORT_SIZE / CROP_VIEW_SIZE;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, CROP_EXPORT_SIZE, CROP_EXPORT_SIZE);
+      ctx.drawImage(
+        img,
+        drawX * ratio,
+        drawY * ratio,
+        drawW * ratio,
+        drawH * ratio
+      );
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        exportCanvas.toBlob(resolve, "image/jpeg", 0.92)
+      );
+      if (!blob) throw new Error("Failed to process cropped image.");
+
+      const croppedFile = new File([blob], "profile-picture.jpg", {
+        type: "image/jpeg",
+      });
+
       const formData = new FormData();
-      formData.append("file", file);
-      formData.append("email", email);
+      formData.append("file", croppedFile);
+      formData.append("email", targetEmail);
 
       const headers: Record<string, string> = {};
       if (typeof window !== "undefined") {
@@ -399,6 +598,11 @@ export default function JoinAlumniPage() {
       const data = await response.json();
       if (response.ok && data.success && data.data?.profilePictureUrl) {
         setProfilePicture(data.data.profilePictureUrl);
+        setShowCropModal(false);
+        if (cropImageSrc) {
+          URL.revokeObjectURL(cropImageSrc);
+        }
+        setCropImageSrc(null);
       } else {
         setErrorMessage(data.error || "Failed to upload profile picture.");
       }
@@ -446,6 +650,10 @@ export default function JoinAlumniPage() {
   const addSkill = () => {
     const trimmed = skillInput.trim();
     if (!trimmed) return;
+    if (trimmed.length > 50) {
+      setErrorMessage("Each skill must be 50 characters or fewer.");
+      return;
+    }
     if (!skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
       setSkills((prev) => [...prev, trimmed]);
     }
@@ -479,8 +687,14 @@ export default function JoinAlumniPage() {
     if (!lastName.trim()) return "Last Name is required.";
     if (!program.trim()) return "Program is required.";
     if (!graduationYear.trim()) return "Graduation Year is required.";
+    if (skills.some((s) => s.length > 50)) {
+      return "Each skill must be 50 characters or fewer.";
+    }
+    if (aboutMe.trim().length > 250) {
+      return "About Me must be 250 characters or fewer.";
+    }
     if (linkedinUrl.trim() && !sanitizeHttpUrl(linkedinUrl.trim())) {
-      return "Please enter a valid LinkedIn or Portfolio URL starting with http:// or https://.";
+      return "Please enter a valid Resume Link starting with http:// or https://.";
     }
     return "";
   };
@@ -585,6 +799,7 @@ export default function JoinAlumniPage() {
         certificates,
         about_me: aboutMe.trim() || null,
         linkedin_url: linkedinUrl.trim() || null,
+        resume_url: linkedinUrl.trim() || null,
 
         privacy_settings: privacySettings,
         visibility: "public",
@@ -807,19 +1022,22 @@ export default function JoinAlumniPage() {
                         ref={fileInputRef}
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        onChange={handlePictureUpload}
+                        onChange={handlePictureSelect}
                         className="hidden"
                       />
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={uploadingPicture}
-                        className="inline-flex items-center gap-2 min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-2 min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 transition-colors disabled:opacity-50 w-fit"
                       >
                         <Upload className="w-4 h-4" aria-hidden="true" />
                         <span>{uploadingPicture ? "Uploading..." : "Upload Photo"}</span>
                       </button>
                       <p className="text-xs text-slate-500">JPG, PNG, or WebP (max 5MB).</p>
+                      <p className="text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-2 mt-1 max-w-prose">
+                        <span className="font-semibold text-slate-800">Note:</span> Please upload a formal profile picture with a plain white background. Ensure that your face is clearly visible and that you are wearing appropriate formal attire.
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1340,10 +1558,11 @@ export default function JoinAlumniPage() {
                     privacySettings={privacySettings}
                     onPrivacyChange={handlePrivacyChange}
                   />
-                  <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                  <div className="flex flex-col sm:flex-row gap-2 mb-1.5">
                     <input
                       id="alumni-skillInput"
                       placeholder="Type a skill (e.g. Project Management, Data Analysis)"
+                      maxLength={50}
                       value={skillInput}
                       onChange={(e) => setSkillInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1361,6 +1580,10 @@ export default function JoinAlumniPage() {
                     >
                       Add Skill
                     </button>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
+                    <span>Maximum 50 characters per skill.</span>
+                    <span className="tabular-nums">{skillInput.length}/50</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <AnimatePresence>
@@ -1465,18 +1688,23 @@ export default function JoinAlumniPage() {
                     id="alumni-aboutMe"
                     name="aboutMe"
                     rows={4}
+                    maxLength={250}
                     placeholder="Share a short bio, career highlights, or how LCCB ETEEAP impacted your journey..."
                     value={aboutMe}
                     onChange={(e) => setAboutMe(e.target.value)}
                     className={`${fieldCls} leading-relaxed`}
                   />
+                  <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
+                    <span>Maximum 250 characters.</span>
+                    <span className="tabular-nums">{aboutMe.length}/250</span>
+                  </div>
                 </div>
 
-                {/* LinkedIn / Portfolio Link (Optional) */}
+                {/* Resume Link (Optional) */}
                 <div>
                   <FieldLabel
                     htmlFor="alumni-linkedin"
-                    label="LinkedIn / Portfolio Link (Optional)"
+                    label="Resume Link (Optional)"
                     privacyField="linkedin_url"
                     privacySettings={privacySettings}
                     onPrivacyChange={handlePrivacyChange}
@@ -1485,7 +1713,7 @@ export default function JoinAlumniPage() {
                     id="alumni-linkedin"
                     name="linkedinUrl"
                     type="url"
-                    placeholder="https://www.linkedin.com/in/your-profile"
+                    placeholder="https://drive.google.com/... or link to your resume"
                     value={linkedinUrl}
                     onChange={(e) => setLinkedinUrl(e.target.value)}
                     className={fieldCls}
@@ -1520,6 +1748,91 @@ export default function JoinAlumniPage() {
             </div>
           </form>
         </div>
+
+        <Modal
+          open={showCropModal}
+          onClose={handleCancelCrop}
+          dismissible={!uploadingPicture}
+          size="md"
+          labelledBy="alumni-crop-title"
+        >
+          <div className="p-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h3 id="alumni-crop-title" className="text-lg font-semibold text-slate-900">
+                Adjust Profile Picture
+              </h3>
+              <button
+                type="button"
+                onClick={handleCancelCrop}
+                disabled={uploadingPicture}
+                aria-label="Cancel (X)"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 mb-4">
+              Drag the image to reposition and use the slider to zoom in or out.
+            </p>
+
+            <div className="flex justify-center mb-4">
+              <canvas
+                ref={cropCanvasRef}
+                width={CROP_VIEW_SIZE}
+                height={CROP_VIEW_SIZE}
+                onPointerDown={handleCropPointerDown}
+                onPointerMove={handleCropPointerMove}
+                onPointerUp={handleCropPointerUp}
+                onPointerCancel={handleCropPointerUp}
+                className="w-[280px] h-[280px] rounded-xl border border-slate-300 bg-white touch-none cursor-grab active:cursor-grabbing shadow-inner"
+              />
+            </div>
+
+            <div className="flex items-center gap-3 mb-6">
+              <ZoomOut className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+              <label htmlFor="crop-zoom-slider" className="sr-only">
+                Zoom
+              </label>
+              <input
+                id="crop-zoom-slider"
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={cropZoom}
+                onChange={(e) => {
+                  const nextZoom = Number(e.target.value);
+                  setCropZoom(nextZoom);
+                  setCropOffset((prev) =>
+                    clampCropOffset(prev.x, prev.y, nextZoom, cropImgRef.current)
+                  );
+                }}
+                className="w-full accent-blue-600"
+              />
+              <ZoomIn className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleCancelCrop}
+                disabled={uploadingPicture}
+                className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel (X)
+              </button>
+              <button
+                type="button"
+                onClick={handleUploadCroppedPicture}
+                disabled={uploadingPicture}
+                className="min-h-11 rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                {uploadingPicture ? "Uploading..." : "Upload Picture"}
+              </button>
+            </div>
+          </div>
+        </Modal>
 
         <Modal
           open={showDraftConfirm}
