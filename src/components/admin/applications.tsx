@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Fetch_to } from "@/utilities";
 import {
   FileText,
@@ -72,7 +72,6 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
 }
 
 export default function AdminApplications() {
-  const reduced = useReducedMotion();
   const [applications, setApplications] = useState<Application[]>([]);
   const [fetching, setFetching] = useState(true);
   const [query, setQuery] = useState("");
