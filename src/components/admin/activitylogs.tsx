@@ -104,7 +104,7 @@ export default function AdminActivityLog() {
   };
 
   return (
-    <main className="min-h-screen bg-section-warm p-4 sm:p-6">
+    <main className="min-h-screen bg-section-warm p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
       <div className="mx-auto max-w-7xl">
         {/* Page Header */}
         <div className="mb-6">
@@ -247,16 +247,16 @@ export default function AdminActivityLog() {
                 <span className="text-xs text-right text-slate-700 tabular-nums">{formatDate(log.created_at)}</span>
               </div>
               <div className="flex justify-between mb-1.5 gap-3">
-                <span className="text-xs font-semibold text-slate-600 uppercase">User</span>
-                <span className="text-xs text-right text-slate-700">{log.user || "-"}</span>
+                <span className="text-xs font-semibold text-slate-600 uppercase shrink-0">User</span>
+                <span className="text-xs text-right text-slate-700 min-w-0 break-words">{log.user || "-"}</span>
               </div>
               <div className="flex justify-between mb-1.5 gap-3">
-                <span className="text-xs font-semibold text-slate-600 uppercase">Action</span>
-                <span className={`text-xs font-semibold ${getActionColor(log.actions || "")} text-right`}>{log.actions || "-"}</span>
+                <span className="text-xs font-semibold text-slate-600 uppercase shrink-0">Action</span>
+                <span className={`text-xs font-semibold ${getActionColor(log.actions || "")} text-right min-w-0 break-words`}>{log.actions || "-"}</span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-xs font-semibold text-slate-600 uppercase">Details</span>
-                <span className="text-xs text-right text-slate-700 max-w-prose">{log.details || "-"}</span>
+                <span className="text-xs font-semibold text-slate-600 uppercase shrink-0">Details</span>
+                <span className="text-xs text-right text-slate-700 max-w-prose min-w-0 break-words">{log.details || "-"}</span>
               </div>
             </StaggerItem>
           ))}

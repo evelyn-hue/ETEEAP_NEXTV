@@ -126,7 +126,7 @@ export default function AdminSettings() {
     setPendingConfirm({ kind: "photo", file });
   };
   return (
-    <main className="min-h-screen bg-section-warm p-4 sm:p-6">
+    <main className="min-h-screen bg-section-warm p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
       <div className="mx-auto max-w-3xl">
         {/* Page Header */}
         <div className="mb-6">

@@ -897,7 +897,7 @@ export default function Application() {
 
   return (
     <main className="min-h-screen bg-section-warm">
-      <div className="p-4 sm:p-6 mx-auto max-w-7xl space-y-6">
+      <div className="p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6 mx-auto max-w-7xl space-y-6">
         {/* Page Header */}
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Applications</p>

@@ -661,7 +661,7 @@ export default function AdminAlumni() {
   };
 
   return (
-    <main className="min-h-screen bg-section-warm p-4 sm:p-6">
+    <main className="min-h-screen bg-section-warm p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
       <ToastBanner toast={toast} position="top-right" onDismiss={() => setToast(null)} />
       <div className="mx-auto max-w-7xl">
         {/* Page Header */}
@@ -1057,13 +1057,13 @@ export default function AdminAlumni() {
                         </span>
                       </div>
                       <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-700">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs uppercase tracking-wide text-slate-500">Program</p>
-                          <p className="mt-1">{item.programs?.join(", ") || "N/A"}</p>
+                          <p className="mt-1 break-words">{item.programs?.join(", ") || "N/A"}</p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs uppercase tracking-wide text-slate-500">Deleted On</p>
-                          <p className="mt-1">{item.deleted_at ? formatDate(item.deleted_at) : "N/A"}</p>
+                          <p className="mt-1 tabular-nums">{item.deleted_at ? formatDate(item.deleted_at) : "N/A"}</p>
                         </div>
                       </div>
                       <div className="mt-4">
@@ -1168,14 +1168,14 @@ export default function AdminAlumni() {
           variant="sheet"
           size="xl"
           labelledBy="admin-alumni-detail-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col"
+          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
         >
           {selectedAlumni && (() => {
             const privacy = mergePrivacySettings(selectedAlumni.privacy_settings);
             const isPriv = (field: string) => privacy[field] === "private";
             const dob = selectedAlumni.date_of_birth || selectedAlumni.birthday;
             return (
-            <div className="flex flex-col h-full bg-white">
+            <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
               <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4 bg-white shrink-0">
                 <div className="flex items-center gap-4 min-w-0">
                   {selectedAlumni.profile_picture ? (
@@ -1220,7 +1220,7 @@ export default function AdminAlumni() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
                 <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_1fr]">
                   <div className="space-y-6">
                     <section className="rounded-2xl bg-slate-50 p-5">

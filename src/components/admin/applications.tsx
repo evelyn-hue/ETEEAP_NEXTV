@@ -151,7 +151,7 @@ export default function AdminApplications() {
   };
 
   return (
-    <main className="min-h-screen bg-section-warm p-4 sm:p-6">
+    <main className="min-h-screen bg-section-warm p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
       <div className="mx-auto max-w-7xl">
         {/* Page Header */}
         <div className="mb-6">
@@ -351,10 +351,10 @@ export default function AdminApplications() {
           variant="sheet"
           size="xl"
           labelledBy="apps-detail-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col"
+          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
         >
           {selectedApp && (
-            <div className="flex flex-col h-full bg-white">
+            <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
               {/* Modal Header */}
               <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4 bg-white shrink-0">
                 <div>
@@ -378,7 +378,7 @@ export default function AdminApplications() {
               </div>
 
               {/* Modal Content */}
-              <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+              <div className="p-6 space-y-6 flex-1 min-h-0 overflow-y-auto overscroll-contain">
                 {/* Application Information */}
                 <section className="rounded-2xl bg-slate-50 p-5 border border-slate-200">
                   <h3 className="font-semibold text-slate-900 mb-4">Application Information</h3>
