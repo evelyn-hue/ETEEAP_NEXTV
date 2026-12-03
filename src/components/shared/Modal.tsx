@@ -206,7 +206,11 @@ export default function Modal({
       data-variant={variant}
       aria-labelledby={labelledBy}
       aria-label={!labelledBy ? label : undefined}
-      className={`${variantClasses} data-[closing]:pointer-events-none ${className}`}
+      className={
+        rendered
+          ? `${variantClasses} data-[closing]:pointer-events-none ${className}`
+          : "hidden"
+      }
       {...closedByProps}
     >
       {rendered ? children : null}
