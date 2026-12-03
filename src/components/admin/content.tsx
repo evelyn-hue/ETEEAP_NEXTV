@@ -11,7 +11,7 @@ import {
   FiEye,
   FiEyeOff,
 } from "react-icons/fi";
-import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
+import { motion, LayoutGroup, useReducedMotion } from "framer-motion";
 import Fetch_to from "@/utilities/Fetch_to";
 import Fetch_toFile from "@/utilities/Fetch_toFile";
 import Skeleton from "@/components/shared/Skeleton";
@@ -333,7 +333,7 @@ export default function AdminContent() {
     d ? new Date(d).toLocaleDateString() : "-";
 
   return (
-    <main className="min-h-screen bg-section-warm p-4 sm:p-6">
+    <main className="min-h-screen bg-section-warm p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
       <div className="mx-auto max-w-7xl">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Content</p>
@@ -463,9 +463,9 @@ export default function AdminContent() {
           variant="sheet"
           size="xl"
           labelledBy="admin-content-editor-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col"
+          className="h-dvh flex flex-col overflow-hidden"
         >
-          <div className="flex flex-col h-full bg-white">
+          <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
             <div className="shrink-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
               <h2 id="admin-content-editor-title" className="text-lg font-semibold text-slate-900">
                 {editing ? "Edit" : "Add"}{" "}
@@ -481,7 +481,7 @@ export default function AdminContent() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <div className="mx-auto max-w-3xl space-y-6 p-6">
                 <div>
                   <label htmlFor="admin-content-title" className="mb-1.5 block text-sm font-semibold text-slate-800">Title</label>

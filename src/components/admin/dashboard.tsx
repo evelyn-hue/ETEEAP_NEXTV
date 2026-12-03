@@ -170,7 +170,7 @@ export default function Dashboard() {
   return (
     <main className="min-h-screen bg-section-warm">
 
-      <div className="p-4 sm:p-6">
+      <div className="p-4 pt-16 sm:p-6 sm:pt-16 md:pt-6">
 
         {/* Page Header */}
         <div className="mb-6">
@@ -274,10 +274,10 @@ export default function Dashboard() {
           <div className="mb-8 grid gap-6 lg:grid-cols-2">
 
           {/* COURSE */}
-          <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
+          <div className="min-w-0 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Analytics</p>
             <h2 className="text-lg font-bold text-slate-900 mt-1 mb-4">
-              Applications vs Alumni
+              Applicants vs Alumni
             </h2>
 
             <div className="h-72">
@@ -314,7 +314,7 @@ export default function Dashboard() {
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="applications" name="applications" fill="#2563eb" />
+                  <Bar dataKey="applications" name="applicants" fill="#2563eb" />
                   <Bar dataKey="alumni" name="alumni" fill="#16a34a" />
                 </BarChart>
               </ResponsiveContainer>
@@ -322,7 +322,7 @@ export default function Dashboard() {
           </div>
 
           {/* ENROLLMENT */}
-          <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
+          <div className="min-w-0 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Trends</p>
             <h2 className="text-lg font-bold text-slate-900 mt-1 mb-4">
               Enrollment Trend
@@ -355,7 +355,7 @@ export default function Dashboard() {
 
         {/* EMPLOYMENT & INDUSTRY ANALYTICS */}
         {!loading && (
-          <div className="mb-8 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
+          <div className="mb-8 min-w-0 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Insights</p>

@@ -109,7 +109,7 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-16 space-y-6">
+      <div className="max-w-4xl mx-auto px-6 pt-24 pb-16 space-y-6">
         <Skeleton className="h-5 w-40 rounded" />
         <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/60 overflow-hidden">
           <Skeleton className="h-36 w-full" />
@@ -442,21 +442,21 @@ export default function AlumniPublicProfile({ id }: AlumniPublicProfileProps) {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             {showEmail && (
-              <div className="flex items-center gap-2.5 text-slate-700">
+              <div className="flex items-center gap-2.5 text-slate-700 min-w-0">
                 <Mail className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                 <span className="truncate">{profile.email}</span>
               </div>
             )}
             {showContact && profile.contact_number && (
-              <div className="flex items-center gap-2.5 text-slate-700 tabular-nums">
+              <div className="flex items-center gap-2.5 text-slate-700 tabular-nums min-w-0">
                 <Phone className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                <span>{profile.contact_number}</span>
+                <span className="truncate">{profile.contact_number}</span>
               </div>
             )}
             {showLocation && profile.location && (
-              <div className="flex items-center gap-2.5 text-slate-700">
+              <div className="flex items-center gap-2.5 text-slate-700 min-w-0">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                <span>{profile.location}</span>
+                <span className="break-words min-w-0">{profile.location}</span>
               </div>
             )}
             {showDob && (profile.date_of_birth || profile.birthday) && (

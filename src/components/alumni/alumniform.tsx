@@ -960,7 +960,7 @@ export default function JoinAlumniPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-8 md:p-12">
+        <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/40 p-5 sm:p-8 md:p-12">
           {successMessage && (
             <div
               role="status"
@@ -1445,7 +1445,7 @@ export default function JoinAlumniPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label htmlFor="work-start" className="block text-xs font-semibold text-slate-700 mb-1">
                           Start Date

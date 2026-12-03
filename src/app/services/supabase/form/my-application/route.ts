@@ -29,7 +29,9 @@ export async function POST(req: NextRequest) {
     }
 
     const isMarried = application.civil_status?.toLowerCase() === "married";
-    const isBusinessOwner = Boolean(application.businessRegistration);
+    const isBusinessOwner =
+      String(application.isBusinessOwner ?? "").toLowerCase() === "yes" ||
+      Boolean(application.businessRegistration);
     const requiredDocs = getRequiredDocumentKeys({ isMarried, isBusinessOwner });
 
     const requiredCount = requiredDocs.reduce((count, key) => {

@@ -112,9 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("authToken");
       sessionStorage.removeItem("authToken");
-      localStorage.removeItem("eteeap-application-drafts");
-      localStorage.removeItem("eteeap-alumni-draft");
-      import("@/utilities/idb").then(({ removeObject }) => void removeObject("eteeap-application-drafts").catch(() => null));
+      localStorage.removeItem("selected-application");
+      sessionStorage.removeItem("selected-application");
     }
     try {
       await Fetch_to(api_link.jwt.deauth);

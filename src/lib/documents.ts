@@ -156,6 +156,9 @@ export function isDocumentRequired(
   if (key === "businessRegistration") {
     return Boolean(options?.isBusinessOwner);
   }
+  if (key === "employmentCertificate") {
+    return !options?.isBusinessOwner;
+  }
   const found = ALL_DOCUMENTS.find((d) => d.key === key);
   return found ? found.required : false;
 }

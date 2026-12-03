@@ -227,7 +227,7 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
 
   if (authLoading || !isLoggedIn || (isLoggedIn && role === "alumni")) {
     return (
-      <div className="mx-auto max-w-4xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:p-8 space-y-6">
+      <div className={`mx-auto max-w-4xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:p-8 space-y-6 ${isModal ? "" : "mt-8 sm:mt-24 mb-12"}`}>
         <div className="flex items-center gap-6">
           <Skeleton className="h-24 w-24 rounded-3xl shrink-0" />
           <div className="space-y-3 flex-1">
@@ -247,7 +247,7 @@ function ProfileBody({ modal: isModal, onClose }: { modal?: boolean; onClose?: (
 
   return (
     <Reveal>
-    <div className={`mx-auto max-w-4xl rounded-3xl bg-white p-6 md:p-8 ${isModal ? "" : "shadow-sm ring-1 ring-slate-200"}`}>
+    <div className={`mx-auto max-w-4xl rounded-3xl bg-white p-6 md:p-8 ${isModal ? "" : "mt-8 sm:mt-24 mb-12 shadow-sm ring-1 ring-slate-200"}`}>
       {successMessage && (
         <div role="status" className="mb-4 rounded-xl bg-green-50 p-4 text-sm font-medium text-green-800 ring-1 ring-green-200">
           {successMessage}
