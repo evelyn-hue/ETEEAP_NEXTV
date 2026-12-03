@@ -424,9 +424,7 @@ export default function Application() {
   const [savingRemark, setSavingRemark] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [graduateEmails, setGraduateEmails] = useState<Set<string>>(new Set());
-  const [graduationYear, setGraduationYear] = useState("");
-  const [markingGraduate, setMarkingGraduate] = useState(false);
+  const [mobileReviewTab, setMobileReviewTab] = useState<"details" | "documents">("documents");
 
   const syncApplication = (updated: ApplicationRecord) => {
     setApplications((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
@@ -480,25 +478,6 @@ export default function Application() {
     };
 
     void verifyAndLoad();
-  }, []);
-
-  useEffect(() => {
-    const fetchGraduates = async () => {
-      try {
-        const result = await Fetch_to("/services/supabase/alumni_profiles/retrieve-all", {});
-        const rows = Array.isArray(result.data) ? result.data : (result.data?.data || []);
-        const marked = new Set<string>();
-        (rows as Array<{ email?: string; is_graduate?: boolean }>).forEach((row) => {
-          if (row.email && row.is_graduate === true) {
-            marked.add(String(row.email).trim().toLowerCase());
-          }
-        });
-        setGraduateEmails(marked);
-      } catch (error) {
-        console.error("Failed to fetch graduates:", error);
-      }
-    };
-    void fetchGraduates();
   }, []);
 
   const filteredApplications = useMemo(() => {
@@ -916,51 +895,6 @@ export default function Application() {
     );
   };
 
-  const isGraduate = (email?: string) =>
-    email ? graduateEmails.has(String(email).trim().toLowerCase()) : false;
-
-  const requestMarkGraduate = (item: ApplicationRecord) => {
-    const year = graduationYear.trim();
-    if (!year) {
-      showToast("Please enter the graduation year.", "error");
-      return;
-    }
-    openConfirmation({
-      title: "Mark as Graduate",
-      message: `Are you sure you want to mark ${item.applicant} as a graduate for the academic year ${year}?`,
-      confirmLabel: "Mark as Graduate",
-      cancelLabel: "Cancel",
-      execute: () => void markGraduate(item, year),
-    });
-  };
-
-  const markGraduate = async (item: ApplicationRecord, year: string) => {
-    setMarkingGraduate(true);
-    try {
-      const result = await Fetch_to("/services/supabase/alumni_profiles/graduate", {
-        email: item.email,
-        full_name: item.applicant,
-        program: item.program,
-        graduation_year: year,
-      });
-      if (result.success) {
-        setGraduateEmails((prev) => {
-          const next = new Set(prev);
-          next.add(String(item.email).trim().toLowerCase());
-          return next;
-        });
-        showToast("Marked as graduate successfully.", "success");
-      } else {
-        showToast(result.message || "Failed to mark as graduate.", "error");
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      showToast(`Error marking as graduate: ${message}`, "error");
-    } finally {
-      setMarkingGraduate(false);
-    }
-  };
-
   return (
     <main className="min-h-screen bg-section-warm">
       <div className="p-4 sm:p-6 mx-auto max-w-7xl space-y-6">
@@ -1100,7 +1034,7 @@ export default function Application() {
 
               <div className="mt-4">
                 <ApplicationActions
-                  onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setGraduationYear(""); }}
+                  onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setMobileReviewTab("documents"); }}
                   onAccept={() => requestApplicationStatusChange(item, "Approve")}
                   onOnHold={() => requestApplicationStatusChange(item, "On Hold")}
                   onDelete={() => requestApplicationDelete(item)}
@@ -1174,7 +1108,7 @@ export default function Application() {
                     </td>
                     <td className="px-6 py-5">
                       <ApplicationActions
-                        onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setGraduationYear(""); }}
+                        onView={() => { setSelectedApplication(item); setSelectedDocIds([]); setMobileReviewTab("documents"); }}
                         onAccept={() => requestApplicationStatusChange(item, "Approve")}
                         onOnHold={() => requestApplicationStatusChange(item, "On Hold")}
                         onDelete={() => requestApplicationDelete(item)}
@@ -1198,10 +1132,10 @@ export default function Application() {
           variant="sheet"
           size="xl"
           labelledBy="admin-app-review-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col"
+          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
         >
           {selectedApplication && (
-            <div className="flex flex-col h-full bg-white">
+            <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
               <div className="shrink-0 flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-white">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Application Review</p>
@@ -1217,9 +1151,39 @@ export default function Application() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto">
+              {/* Mobile tab switcher so admins don't have to scroll past all details to reach documents */}
+              <div className="shrink-0 flex border-b border-slate-200 bg-slate-50 px-4 py-2 gap-2 lg:hidden" role="tablist" aria-label="Application review sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileReviewTab === "documents"}
+                  onClick={() => setMobileReviewTab("documents")}
+                  className={`flex-1 min-h-10 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    mobileReviewTab === "documents"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200"
+                  }`}
+                >
+                  Documents ({selectedApplication.documents.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileReviewTab === "details"}
+                  onClick={() => setMobileReviewTab("details")}
+                  className={`flex-1 min-h-10 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    mobileReviewTab === "details"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200"
+                  }`}
+                >
+                  Applicant Details
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
                 <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-                  <aside className="space-y-6">
+                  <aside className={`space-y-6 ${mobileReviewTab === "details" ? "block" : "hidden lg:block"}`}>
                     <section className="rounded-2xl bg-slate-50 p-5">
                       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
                         Applicant Details
@@ -1234,46 +1198,9 @@ export default function Application() {
                         <DetailRow label="Civil Status" value={selectedApplication.civilStatus} />
                       </div>
                     </section>
-
-                    <section className="rounded-2xl bg-slate-50 p-5">
-                      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                        Graduation
-                      </h3>
-                      {isGraduate(selectedApplication.email) ? (
-                        <div className="mt-4 flex items-center gap-2 text-sm font-medium text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">
-                          <span className="text-emerald-600" aria-hidden="true">&#10003;</span>
-                          Marked as Graduate
-                        </div>
-                      ) : selectedApplication.status !== "Approve" ? (
-                        <p className="mt-4 text-sm text-slate-600 bg-white rounded-xl px-4 py-3 ring-1 ring-slate-200/40 max-w-prose">
-                          This application must be approved before the applicant can be marked as a graduate.
-                        </p>
-                      ) : (
-                        <div className="mt-4 flex flex-col gap-3">
-                          <label htmlFor="admin-grad-year" className="sr-only">Graduation academic year</label>
-                          <input
-                            id="admin-grad-year"
-                            type="text"
-                            value={graduationYear}
-                            onChange={(e) => setGraduationYear(e.target.value)}
-                            placeholder="Academic year (e.g. 2024-2025)"
-                            className="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 tabular-nums outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/30"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => requestMarkGraduate(selectedApplication)}
-                            disabled={markingGraduate}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-60"
-                          >
-                            {markingGraduate ? "Marking..." : "Mark as Graduate"}
-                          </button>
-                        </div>
-                      )}
-                    </section>
-
                   </aside>
 
-                  <section className="space-y-4">
+                  <section className={`space-y-4 ${mobileReviewTab === "documents" ? "block" : "hidden lg:block"}`}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-lg font-semibold text-slate-900">
