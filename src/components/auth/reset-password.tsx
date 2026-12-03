@@ -46,7 +46,7 @@ export default function ResetPasswordForm() {
   };
 
   return (
-    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center mt-16 overflow-hidden">
+    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center py-10 overflow-hidden">
       <div className="absolute inset-0 bg-black/40" />
       <div className="relative w-full max-w-md mx-4">
         <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden">

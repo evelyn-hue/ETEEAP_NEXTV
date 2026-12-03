@@ -74,7 +74,7 @@ export default function VerifyOtpForm() {
   };
 
   return (
-    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center mt-16 overflow-hidden">
+    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center py-10 overflow-hidden">
       <div className="absolute inset-0 bg-black/40" />
       <div className="relative w-full max-w-md mx-4">
         <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden">
@@ -84,7 +84,7 @@ export default function VerifyOtpForm() {
               <h1 className="text-2xl font-bold text-primary mb-2">Verify Your Email</h1>
               <p className="text-muted text-sm">We sent a 6-digit code to <span className="font-semibold">{email}</span></p>
             </div>
-            <div className="flex gap-2 justify-center mb-6" role="group" aria-label="6-digit verification code">
+            <div className="flex gap-1.5 sm:gap-2 justify-center mb-6" role="group" aria-label="6-digit verification code">
               {otp.map((d, i) => (
                 <input
                   key={i}
@@ -97,7 +97,7 @@ export default function VerifyOtpForm() {
                   onChange={(e) => handleChange(i, e.target.value)}
                   onPaste={(e) => handlePaste(i, e)}
                   onKeyDown={(e) => handleKeyDown(i, e)}
-                  className="w-12 h-14 text-center text-xl font-bold tabular-nums border border-slate-300 bg-white text-slate-900 rounded-xl focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none transition"
+                  className="w-10 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold tabular-nums border border-slate-300 bg-white text-slate-900 rounded-xl focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 outline-none transition"
                 />
               ))}
             </div>

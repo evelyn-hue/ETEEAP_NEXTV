@@ -215,7 +215,7 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
           ) : null}
           <Link
             href="/"
-            className="text-lg font-bold tracking-tight text-primary hover:opacity-90 transition-opacity text-trim"
+            className="text-lg font-bold tracking-tight text-primary hover:opacity-90 transition-opacity text-trim whitespace-nowrap"
           >
             LCCB ETEEAP
           </Link>
@@ -475,14 +475,14 @@ export default function HeaderPage({ showProfile, email }: Jwt_props) {
             <div className="flex items-center gap-2 sm:gap-3">
               <Link
                 href="/auth/signin"
-                className="inline-flex min-h-10 items-center px-3 py-2 text-sm font-medium text-slate-700 hover:text-blue-600 transition-colors rounded-lg"
+                className="inline-flex min-h-10 items-center px-3 py-2 text-sm font-medium text-slate-700 hover:text-blue-600 transition-colors rounded-lg whitespace-nowrap"
               >
                 Sign In
               </Link>
 
               <Link
                 href="/auth/signup"
-                className="inline-flex min-h-10 items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs"
+                className="inline-flex min-h-10 items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors shadow-xs whitespace-nowrap"
               >
                 Sign Up
               </Link>
