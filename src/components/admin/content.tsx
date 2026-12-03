@@ -463,7 +463,7 @@ export default function AdminContent() {
           variant="sheet"
           size="xl"
           labelledBy="admin-content-editor-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
+          className="h-dvh flex flex-col overflow-hidden"
         >
           <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
             <div className="shrink-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">

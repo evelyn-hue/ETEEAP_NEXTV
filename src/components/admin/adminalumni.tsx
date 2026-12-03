@@ -1168,7 +1168,7 @@ export default function AdminAlumni() {
           variant="sheet"
           size="xl"
           labelledBy="admin-alumni-detail-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
+          className="h-dvh flex flex-col overflow-hidden"
         >
           {selectedAlumni && (() => {
             const privacy = mergePrivacySettings(selectedAlumni.privacy_settings);

@@ -1132,7 +1132,7 @@ export default function Application() {
           variant="sheet"
           size="xl"
           labelledBy="admin-app-review-title"
-          className="h-dvh sm:h-[92dvh] flex flex-col overflow-hidden"
+          className="h-dvh flex flex-col overflow-hidden"
         >
           {selectedApplication && (
             <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
