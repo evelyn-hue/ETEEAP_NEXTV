@@ -51,6 +51,7 @@ export default function AlumniFeedPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
+  const [sortOrder, setSortOrder] = useState<"last_asc" | "last_desc" | "first_asc" | "first_desc">("last_asc");
   const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
@@ -146,15 +147,24 @@ export default function AlumniFeedPage() {
 
       return matchesSearch && matchesProgram && matchesYear;
     }).sort((a, b) => {
+      const firstA = (a.first_name ?? a.full_name ?? "").trim();
+      const firstB = (b.first_name ?? b.full_name ?? "").trim();
+      if (sortOrder === "first_asc" || sortOrder === "first_desc") {
+        const cmp = firstA.localeCompare(firstB, undefined, { sensitivity: "base" });
+        if (cmp !== 0) return sortOrder === "first_asc" ? cmp : -cmp;
+        const lastCmp = getLastNameSortKey(a).localeCompare(getLastNameSortKey(b), undefined, {
+          sensitivity: "base",
+        });
+        return sortOrder === "first_asc" ? lastCmp : -lastCmp;
+      }
       const lastCmp = getLastNameSortKey(a).localeCompare(getLastNameSortKey(b), undefined, {
         sensitivity: "base",
       });
-      if (lastCmp !== 0) return lastCmp;
-      const firstA = (a.first_name ?? a.full_name ?? "").trim();
-      const firstB = (b.first_name ?? b.full_name ?? "").trim();
-      return firstA.localeCompare(firstB, undefined, { sensitivity: "base" });
+      if (lastCmp !== 0) return sortOrder === "last_asc" ? lastCmp : -lastCmp;
+      const firstCmp = firstA.localeCompare(firstB, undefined, { sensitivity: "base" });
+      return sortOrder === "last_asc" ? firstCmp : -firstCmp;
     });
-  }, [alumni, searchQuery, selectedProgram, selectedYear]);
+  }, [alumni, searchQuery, selectedProgram, selectedYear, sortOrder]);
 
   const getInitials = (name: string) => {
     return name
@@ -239,7 +249,7 @@ export default function AlumniFeedPage() {
           >
             <SectionEyebrow>Filter</SectionEyebrow>
             <SectionHeading level="h3">Search Alumni</SectionHeading>
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(200px,260px)_minmax(170px,210px)] mt-4">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(180px,220px)_minmax(160px,190px)_minmax(175px,215px)] mt-4">
               <div>
                 <label htmlFor="alumni-search" className="sr-only">
                   Search alumni by name
@@ -269,6 +279,26 @@ export default function AlumniFeedPage() {
                 placeholder="All graduation years"
                 emptyOptionLabel="All graduation years"
               />
+              <div>
+                <label htmlFor="alumni-sort-order" className="sr-only">
+                  Sort alumni by name
+                </label>
+                <select
+                  id="alumni-sort-order"
+                  value={sortOrder}
+                  onChange={(e) =>
+                    setSortOrder(
+                      e.target.value as "last_asc" | "last_desc" | "first_asc" | "first_desc"
+                    )
+                  }
+                  className="w-full min-h-11 border border-slate-300 rounded-lg px-3 py-2 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
+                >
+                  <option value="last_asc">Sort: Last Name (A–Z)</option>
+                  <option value="last_desc">Sort: Last Name (Z–A)</option>
+                  <option value="first_asc">Sort: First Name (A–Z)</option>
+                  <option value="first_desc">Sort: First Name (Z–A)</option>
+                </select>
+              </div>
             </div>
             {(searchQuery || selectedProgram || selectedYear) && (
               <div className="border-t border-slate-200 pt-4 mt-6 flex flex-wrap items-center justify-between gap-3">

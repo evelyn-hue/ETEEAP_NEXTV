@@ -49,7 +49,16 @@ export default function Draft() {
     void (async () => {
       try {
         const parsed = await getObjectWithFallback<DraftType[]>(APP_DRAFTS_KEY);
-        if (Array.isArray(parsed)) setAppDrafts(parsed);
+        if (Array.isArray(parsed)) {
+          const normalizedUser = (userEmail || "").trim().toLowerCase();
+          const scoped = normalizedUser
+            ? parsed.filter((d) => {
+                const draftEmail = String(d.email ?? "").trim().toLowerCase();
+                return !draftEmail || draftEmail === normalizedUser;
+              })
+            : parsed;
+          setAppDrafts(scoped);
+        }
       } catch {
         // ignore drafts parse errors
       }
@@ -57,12 +66,19 @@ export default function Draft() {
     const rawAlumni = window.localStorage.getItem(ALUMNI_DRAFT_KEY);
     if (rawAlumni) {
       try {
-        setAlumniDraft(JSON.parse(rawAlumni));
+        const parsedAlumni = JSON.parse(rawAlumni) as DraftType;
+        const normalizedUser = (userEmail || "").trim().toLowerCase();
+        const alumniEmail = String(parsedAlumni?.email ?? "").trim().toLowerCase();
+        if (!normalizedUser || !alumniEmail || alumniEmail === normalizedUser) {
+          setAlumniDraft(parsedAlumni);
+        } else {
+          setAlumniDraft(null);
+        }
       } catch {
         // ignore alumni draft parse errors
       }
     }
-  }, []);
+  }, [userEmail]);
 
   const handleContinueApp = async (draft: DraftType) => {
     if (typeof window === "undefined") return;
