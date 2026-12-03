@@ -369,7 +369,7 @@ function ProgramDetails({ programName, applicantName, email, statusMarital, isBu
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-20 mt-10">
+    <div className="max-w-5xl mx-auto px-6 pt-8 pb-20 sm:pt-28">
       <Link
         href="/courses"
         className="inline-flex min-h-11 items-center mb-8 px-4 py-2 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"

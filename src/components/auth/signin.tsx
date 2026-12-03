@@ -148,7 +148,7 @@ export default function SignIn() {
   const fadeUp = reduced ? {} : { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 } };
 
   return (
-    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center mt-16 overflow-hidden">
+    <section className="relative min-h-screen bg-[url('/lccbBG.jpg')] bg-cover bg-center flex items-center justify-center pt-20 pb-10 overflow-hidden">
       <div className="absolute inset-0 bg-black/40" />
       <motion.div
         initial={reduced ? {} : { opacity: 0, y: 24 }}

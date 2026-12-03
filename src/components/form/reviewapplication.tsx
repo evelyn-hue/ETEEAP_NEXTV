@@ -356,7 +356,7 @@ export default function ReviewApplication({ fullname, email, phone, status, isBu
   const programName = selectedApplication?.program || draft?.programName || "ETEEAP Program";
 
   return (
-    <div className="min-h-screen mt-16">
+    <div className="min-h-screen sm:mt-16">
       <div className="max-w-5xl mx-auto px-4 md:px-6 py-10 md:py-16">
         {/* Application Summary Section */}
         <Reveal>
