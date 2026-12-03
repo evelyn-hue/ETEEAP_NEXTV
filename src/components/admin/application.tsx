@@ -177,7 +177,7 @@ function StatusPill({ status }: { status: DocumentStatus | FormStatus }) {
             : "bg-yellow-100 text-yellow-800";
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${styles}`}>
       {status}
     </span>
   );
@@ -942,7 +942,7 @@ export default function Application() {
                 <option value="All Status">All Status</option>
                 <option value="Under Review">Under Review</option>
                 <option value="Approve">Approve</option>
-                <option value="Reject">Reject</option>
+                <option value="On Hold">On Hold</option>
                 <option value="Delete">Delete</option>
               </select>
             </div>
