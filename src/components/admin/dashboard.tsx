@@ -277,7 +277,7 @@ export default function Dashboard() {
           <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/30">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Analytics</p>
             <h2 className="text-lg font-bold text-slate-900 mt-1 mb-4">
-              Applications vs Alumni
+              Applicants vs Alumni
             </h2>
 
             <div className="h-72">
@@ -314,7 +314,7 @@ export default function Dashboard() {
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="applications" name="applications" fill="#2563eb" />
+                  <Bar dataKey="applications" name="applicants" fill="#2563eb" />
                   <Bar dataKey="alumni" name="alumni" fill="#16a34a" />
                 </BarChart>
               </ResponsiveContainer>
