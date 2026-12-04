@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { sendStatusEmail } from "@/lib/resend";
 import { requireAuth, isAdminUser } from "@/lib/auth";
 import {
+  ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
   getRequiredDocumentKeys,
 } from "@/lib/documents";
@@ -356,6 +357,43 @@ export async function PATCH(params: NextRequest) {
           );
         } catch {
           console.error("Failed to send document remark email to", currentRow.email);
+        }
+      }
+    }
+
+    const normalizedRequestedStatus = String(form_status ?? "").trim().toLowerCase();
+    const hasDocumentId = Boolean(documentId);
+    const hasDocumentIds = Array.isArray(documentIds) && documentIds.length > 0;
+
+    if (
+      (normalizedRequestedStatus === "approve" || normalizedRequestedStatus === "approved") &&
+      !hasDocumentId &&
+      !hasDocumentIds
+    ) {
+      if (approvals.some((entry) => entry.status === "Needs Revision")) {
+        return NextResponse.json(
+          { success: false, error: "Applicant must fix remarked files before approval" },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const doc of ALL_DOCUMENTS) {
+        if (!Boolean(currentRow[doc.key])) continue;
+        const existingIndex = approvals.findIndex((entry) => entry.documentId === doc.key);
+        const existingEntry = existingIndex >= 0 ? approvals[existingIndex] : undefined;
+        const nextEntry: ApprovalEntry = {
+          documentId: doc.key,
+          status: "Verified",
+          remark: existingEntry?.remark ?? "",
+          reviewedBy: reviewingAdmin,
+          reviewedAt: nowIso,
+        };
+
+        if (existingIndex >= 0) {
+          approvals[existingIndex] = nextEntry;
+        } else {
+          approvals.push(nextEntry);
         }
       }
     }
