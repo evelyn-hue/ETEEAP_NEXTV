@@ -18,11 +18,31 @@ export async function POST(req: NextRequest) {
 
     const { data: applicationData } = await supabaseServer
       .from("form")
-      .select("program, created_at");
+      .select("program, created_at, form_status");
 
-    const { data: alumniData } = await supabaseServer
+    let alumniRes = await supabaseServer
       .from("alumni_profiles")
-      .select("programs, graduation_year, created_at");
+      .select("programs, graduation_year, created_at")
+      .is("deleted_at", null);
+
+    if (
+      alumniRes.error &&
+      (alumniRes.error.code === "42703" ||
+        alumniRes.error.code === "PGRST204" ||
+        /column .* does not exist/i.test(alumniRes.error.message))
+    ) {
+      alumniRes = await supabaseServer
+        .from("alumni_profiles")
+        .select("programs, graduation_year, created_at");
+    }
+    const alumniData = alumniRes.data;
+
+    const matchesYear = (rawYear?: string | null) => {
+      if (!year) return true;
+      const val = String(rawYear ?? "").trim();
+      if (!val) return false;
+      return val === year || year.includes(val) || val.includes(year);
+    };
 
     const courseMap: Record<string, { applications: number; alumni: number; lastUpdated?: string }> = {};
 
@@ -36,10 +56,13 @@ export async function POST(req: NextRequest) {
     };
 
     if (applicationData) {
-      applicationData.forEach((app: { program?: string | null; created_at?: string }) => {
+      applicationData.forEach((app: { program?: string | null; created_at?: string; form_status?: string | null }) => {
+        const status = String(app.form_status ?? "").toLowerCase().trim();
+        if (status === "delete" || status === "draft") return;
+
         if (year && app.created_at) {
           const appYear = String(new Date(app.created_at).getFullYear());
-          if (appYear !== year) return;
+          if (!matchesYear(appYear)) return;
         }
         const courseName = normalizeProgram(app.program);
         if (!courseName || !matchesCourse(app.program)) {
@@ -63,7 +86,7 @@ export async function POST(req: NextRequest) {
           return;
         }
 
-        if (year && alumni.graduation_year && String(alumni.graduation_year).trim() !== year) {
+        if (year && alumni.graduation_year && !matchesYear(alumni.graduation_year)) {
           return;
         }
 
