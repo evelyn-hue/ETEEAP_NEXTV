@@ -126,7 +126,7 @@ export default function Dashboard() {
             Fetch_to("/services/supabase/dashboard/statistics", filterPayload),
             Fetch_to("/services/supabase/dashboard/course-comparison", filterPayload),
             Fetch_to("/services/supabase/dashboard/enrollment-trend", filterPayload),
-            Fetch_to("/services/supabase/dashboard/employment-analytics", {}),
+            Fetch_to("/services/supabase/dashboard/employment-analytics", filterPayload),
             Fetch_to("/services/supabase/activity_logs", {
               mode: "list",
               page: 1,
@@ -401,7 +401,7 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="h-72">
+            <div className="h-80">
               {analyticsTab === "employment" ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={employmentAnalytics.employmentStatus}>
@@ -409,8 +409,28 @@ export default function Dashboard() {
                     <XAxis dataKey="name" tick={false} tickLine={false} height={8} />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Legend />
-                    <Bar dataKey="count" name="Applicants" fill="#2563eb" />
+                    <Legend
+                      content={() => (
+                        <div className="flex items-center justify-center gap-6 pt-2 text-xs font-medium text-slate-700">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-block h-3 w-3 rounded-xs bg-[#2563eb]" />
+                            Employed
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-block h-3 w-3 rounded-xs bg-[#16a34a]" />
+                            Business Owners
+                          </span>
+                        </div>
+                      )}
+                    />
+                    <Bar dataKey="count" name="Applicants">
+                      {employmentAnalytics.employmentStatus.map((entry, idx) => (
+                        <Cell
+                          key={`${entry.name}-${idx}`}
+                          fill={entry.name === "Business Owners" ? "#16a34a" : "#2563eb"}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               ) : (() => {
@@ -429,6 +449,8 @@ export default function Dashboard() {
                   );
                 }
 
+                const totalPie = pieData.reduce((acc, item) => acc + item.count, 0);
+
                 return (
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -437,8 +459,8 @@ export default function Dashboard() {
                         dataKey="count"
                         nameKey="name"
                         cx="50%"
-                        cy="50%"
-                        outerRadius={95}
+                        cy="46%"
+                        outerRadius={88}
                       >
                         {pieData.map((entry, index) => (
                           <Cell
@@ -447,8 +469,21 @@ export default function Dashboard() {
                           />
                         ))}
                       </Pie>
-                      <Tooltip />
-                      <Legend />
+                      <Tooltip
+                        formatter={(value, name) => {
+                          const num = Number(value ?? 0);
+                          const pct = totalPie > 0 ? Math.round((num / totalPie) * 100) : 0;
+                          return [`${num} (${pct}%)`, String(name ?? "")];
+                        }}
+                      />
+                      <Legend
+                        formatter={(value) => {
+                          const found = pieData.find((d) => d.name === value);
+                          const count = found?.count ?? 0;
+                          const pct = totalPie > 0 ? Math.round((count / totalPie) * 100) : 0;
+                          return `${value}: ${count} (${pct}%)`;
+                        }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                 );
