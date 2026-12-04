@@ -1487,35 +1487,40 @@ export default function AdminAlumni() {
                       </p>
                     )}
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => updateVerificationStatus(selectedAlumni.id, "verified")}
-                      disabled={updatingId === selectedAlumni.id}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      <FiCheck aria-hidden="true" />
-                      Approve (Verified)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateVerificationStatus(selectedAlumni.id, "needs_revision")}
-                      disabled={updatingId === selectedAlumni.id}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60"
-                    >
-                      <FiAlertTriangle aria-hidden="true" />
-                      Request Revisions
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateVerificationStatus(selectedAlumni.id, "rejected")}
-                      disabled={updatingId === selectedAlumni.id}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
-                    >
-                      <FiSlash aria-hidden="true" />
-                      Reject
-                    </button>
-                  </div>
+                  {(() => {
+                    const isVerifiedAlumni = selectedAlumni.verification_status === "verified";
+                    return (
+                      <div className="mt-4 flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => updateVerificationStatus(selectedAlumni.id, "verified")}
+                          disabled={updatingId === selectedAlumni.id || isVerifiedAlumni}
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <FiCheck aria-hidden="true" />
+                          Approve (Verified)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateVerificationStatus(selectedAlumni.id, "needs_revision")}
+                          disabled={updatingId === selectedAlumni.id || isVerifiedAlumni}
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <FiAlertTriangle aria-hidden="true" />
+                          Request Revisions
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateVerificationStatus(selectedAlumni.id, "rejected")}
+                          disabled={updatingId === selectedAlumni.id || isVerifiedAlumni}
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <FiSlash aria-hidden="true" />
+                          Reject
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

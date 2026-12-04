@@ -46,6 +46,7 @@ type ApplicationRecord = {
   applicant: string;
   email: string;
   civilStatus: string;
+  sex: string;
   program: string;
   date: string;
   status: FormStatus;
@@ -74,6 +75,7 @@ type FormRow = {
   email?: string;
   applicantName?: string;
   civil_status?: string;
+  sex?: string;
   program?: string;
   form_status?: string;
   isBusinessOwner?: string;
@@ -153,6 +155,7 @@ function mapRowToApplication(row: FormRow): ApplicationRecord {
     applicant: String(row.applicantName ?? "Unknown Applicant"),
     email: String(row.email ?? "-"),
     civilStatus: String(row.civil_status ?? "-"),
+    sex: String(row.sex ?? "-") || "-",
     program: String(row.program ?? "-") || "-",
     date: String(row.created_at ?? "-").slice(0, 10) || "-",
     status: normalizeFormStatus(row.form_status),
@@ -1081,7 +1084,7 @@ export default function Application() {
                   <th scope="col" className="px-6 py-4 font-semibold">Program</th>
                   <th scope="col" className="px-6 py-4 font-semibold">Date</th>
                   <th scope="col" className="px-6 py-4 font-semibold">Status</th>
-                  <th scope="col" className="px-6 py-4 font-semibold">Documents</th>
+                  <th scope="col" className="px-6 py-4 font-semibold">Sex</th>
                   <th scope="col" className="px-6 py-4 font-semibold">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -1101,10 +1104,8 @@ export default function Application() {
                     <td className="px-6 py-5">
                       <StatusPill status={item.status} />
                     </td>
-                    <td className="px-6 py-5">
-                      <p className="text-sm text-slate-700 tabular-nums">
-                        {item.documents.filter((doc) => doc.fileUrl).length} out of {item.documents.length} submitted
-                      </p>
+                    <td className="px-6 py-5 text-sm text-slate-700 whitespace-nowrap">
+                      {item.sex}
                     </td>
                     <td className="px-6 py-5">
                       <ApplicationActions

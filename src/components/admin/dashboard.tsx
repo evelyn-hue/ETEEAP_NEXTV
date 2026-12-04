@@ -19,14 +19,28 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+
+const PIE_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
+  "#ef4444",
+  "#64748b",
+];
 
 import Fetch_to from "@/utilities/Fetch_to";
 import { supportedPrograms, getCourseAbbrev } from "@/lib/programs";
@@ -388,34 +402,57 @@ export default function Dashboard() {
             </div>
 
             <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={
-                    analyticsTab === "employment"
-                      ? employmentAnalytics.employmentStatus
-                      : analyticsTab === "industry"
-                        ? employmentAnalytics.industryDistribution
-                        : employmentAnalytics.businessOwnersByIndustry
-                  }
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" tick={false} tickLine={false} height={8} />
-                  <YAxis allowDecimals={false} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar
-                    dataKey="count"
-                    name={
-                      analyticsTab === "employment"
-                        ? "Applicants"
-                        : analyticsTab === "industry"
-                          ? "Applicants in Industry"
-                          : "Business Owners"
-                    }
-                    fill={analyticsTab === "business" ? "#16a34a" : "#2563eb"}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              {analyticsTab === "employment" ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={employmentAnalytics.employmentStatus}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" tick={false} tickLine={false} height={8} />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="count" name="Applicants" fill="#2563eb" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (() => {
+                const pieData =
+                  analyticsTab === "industry"
+                    ? employmentAnalytics.industryDistribution
+                    : employmentAnalytics.businessOwnersByIndustry;
+
+                if (pieData.length === 0) {
+                  return (
+                    <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 text-sm text-slate-500">
+                      {analyticsTab === "industry"
+                        ? "No industry distribution data available."
+                        : "No business owner data available."}
+                    </div>
+                  );
+                }
+
+                return (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieData}
+                        dataKey="count"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={95}
+                      >
+                        {pieData.map((entry, index) => (
+                          <Cell
+                            key={`${entry.name}-${index}`}
+                            fill={PIE_COLORS[index % PIE_COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                );
+              })()}
             </div>
           </div>
         )}

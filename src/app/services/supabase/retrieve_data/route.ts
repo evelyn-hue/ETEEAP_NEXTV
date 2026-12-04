@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { sendStatusEmail } from "@/lib/resend";
 import { requireAuth, isAdminUser } from "@/lib/auth";
 import {
+  ALL_DOCUMENTS,
   DOCUMENT_KEY_TO_LABEL,
   getRequiredDocumentKeys,
 } from "@/lib/documents";
@@ -96,22 +97,25 @@ function resolveNextStatus(inputStatus: unknown, fallback: string): FormStatus {
   return "Draft";
 }
 
-async function getApplicantCivilStatus(email?: string | null) {
+async function getApplicantMeta(email?: string | null): Promise<{ civil_status: string; sex: string }> {
   const normalizedEmail = String(email ?? "").trim().toLowerCase();
-  if (!normalizedEmail) return "";
+  if (!normalizedEmail) return { civil_status: "", sex: "" };
 
   const { data, error } = await supabaseServer
     .from("auth")
-    .select("civil_status")
+    .select("civil_status, sex")
     .eq("email", normalizedEmail)
     .maybeSingle();
 
   if (error) {
-    console.error("Failed to fetch civil status:", error.message);
-    return "";
+    console.error("Failed to fetch applicant metadata:", error.message);
+    return { civil_status: "", sex: "" };
   }
 
-  return String(data?.civil_status ?? "");
+  return {
+    civil_status: String(data?.civil_status ?? ""),
+    sex: String(data?.sex ?? ""),
+  };
 }
 
 export async function POST(params: NextRequest) {
@@ -170,10 +174,14 @@ export async function POST(params: NextRequest) {
 
     const enrichedData = (
       await Promise.all(
-        (data ?? []).map(async (row) => ({
-          ...row,
-          civil_status: await getApplicantCivilStatus(row.email),
-        }))
+        (data ?? []).map(async (row) => {
+          const meta = await getApplicantMeta(row.email);
+          return {
+            ...row,
+            civil_status: meta.civil_status,
+            sex: meta.sex,
+          };
+        })
       )
     ).sort((a, b) => {
       const orderA = statusOrder[String(a.form_status ?? "")] ?? 99;
@@ -360,10 +368,48 @@ export async function PATCH(params: NextRequest) {
       }
     }
 
+    const normalizedRequestedStatus = String(form_status ?? "").trim().toLowerCase();
+    const hasDocumentId = Boolean(documentId);
+    const hasDocumentIds = Array.isArray(documentIds) && documentIds.length > 0;
+
+    if (
+      (normalizedRequestedStatus === "approve" || normalizedRequestedStatus === "approved") &&
+      !hasDocumentId &&
+      !hasDocumentIds
+    ) {
+      if (approvals.some((entry) => entry.status === "Needs Revision")) {
+        return NextResponse.json(
+          { success: false, error: "Applicant must fix remarked files before approval" },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const doc of ALL_DOCUMENTS) {
+        if (!currentRow[doc.key]) continue;
+        const existingIndex = approvals.findIndex((entry) => entry.documentId === doc.key);
+        const existingEntry = existingIndex >= 0 ? approvals[existingIndex] : undefined;
+        const nextEntry: ApprovalEntry = {
+          documentId: doc.key,
+          status: "Verified",
+          remark: existingEntry?.remark ?? "",
+          reviewedBy: reviewingAdmin,
+          reviewedAt: nowIso,
+        };
+
+        if (existingIndex >= 0) {
+          approvals[existingIndex] = nextEntry;
+        } else {
+          approvals.push(nextEntry);
+        }
+      }
+    }
+
     const approvalMap = new Map(approvals.map((entry) => [entry.documentId, entry.status]));
-    const civilStatus = await getApplicantCivilStatus(
+    const applicantMeta = await getApplicantMeta(
       currentRow.email ? String(currentRow.email) : null
     );
+    const civilStatus = applicantMeta.civil_status;
     const isMarried = civilStatus.toLowerCase() === "married";
     const isBusinessOwner =
       String(currentRow.isBusinessOwner ?? "").toLowerCase() === "yes" ||
@@ -480,7 +526,7 @@ export async function PATCH(params: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        message: { ...updatedRow, civil_status: civilStatus },
+        message: { ...updatedRow, civil_status: civilStatus, sex: applicantMeta.sex },
       },
       { status: 200 }
     );

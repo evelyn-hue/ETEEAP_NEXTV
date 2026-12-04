@@ -119,7 +119,6 @@ export default function ApplicationStatus() {
   const [loading, setLoading] = useState(true);
   const [draggedOver, setDraggedOver] = useState<string | null>(null);
   const [alumniProfile, setAlumniProfile] = useState<Record<string, unknown> | null>(null);
-  const [reminding, setReminding] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -370,28 +369,6 @@ export default function ApplicationStatus() {
     ? Math.round((requiredUploadedCount / requiredDocuments.length) * 100)
     : 0;
 
-  const handleRemindAdmin = async () => {
-    if (!app?.id) return;
-    setReminding(true);
-    try {
-      const res = await fetch("/services/supabase/form/reminder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: app.email }),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.success) {
-        showToast(body?.error || "Failed to send reminder", "error");
-        return;
-      }
-      showToast("Reminder sent to admin", "success");
-    } catch (err) {
-      showToast((err as Error).message || "Failed to send reminder", "error");
-    } finally {
-      setReminding(false);
-    }
-  };
-
   const handleRevertToDraft = async () => {
     if (!app?.id) return;
     try {
@@ -594,53 +571,25 @@ export default function ApplicationStatus() {
         </div>
         </Reveal>
 
-        {/* Reminder — 3/7 business days */}
-        {showReminderSection && (
+        {/* Reminder — 7 business days */}
+        {showReminderSection && daysSinceSubmit >= 7 && (
           <div className="mb-12">
-            {daysSinceSubmit >= 7 ? (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex gap-3">
-                  <AlertCircle className="w-6 h-6 text-amber-600 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-amber-900">Verification time exceeded</p>
-                    <p className="text-sm text-amber-800">It has been 7 business days. Your application can be reverted to draft — files will be kept, you may resubmit.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRevertToDraft}
-                  className="shrink-0 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
-                >
-                  Revert to Draft
-                </button>
-              </div>
-            ) : daysSinceSubmit >= 3 ? (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex gap-3">
-                  <Clock className="w-6 h-6 text-blue-600 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-blue-900">Need a follow-up?</p>
-                    <p className="text-sm text-blue-800">You can remind the admin. Limited to once every 24 hours.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemindAdmin}
-                  disabled={reminding}
-                  className="shrink-0 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {reminding ? "Sending..." : "Remind Admin"}
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 flex gap-3">
-                <Clock className="w-6 h-6 text-slate-500 shrink-0" />
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-3">
+                <AlertCircle className="w-6 h-6 text-amber-600 shrink-0" />
                 <div>
-                  <p className="font-semibold text-slate-700">Verification in progress</p>
-                  <p className="text-sm text-slate-600">You can send a reminder after 3 business days.</p>
+                  <p className="font-semibold text-amber-900">Verification time exceeded</p>
+                  <p className="text-sm text-amber-800">It has been 7 business days. Your application can be reverted to draft — files will be kept, you may resubmit.</p>
                 </div>
               </div>
-            )}
+              <button
+                type="button"
+                onClick={handleRevertToDraft}
+                className="shrink-0 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+              >
+                Revert to Draft
+              </button>
+            </div>
           </div>
         )}
 
