@@ -379,7 +379,7 @@ export async function PATCH(params: NextRequest) {
 
       const nowIso = new Date().toISOString();
       for (const doc of ALL_DOCUMENTS) {
-        if (!Boolean(currentRow[doc.key])) continue;
+        if (!currentRow[doc.key]) continue;
         const existingIndex = approvals.findIndex((entry) => entry.documentId === doc.key);
         const existingEntry = existingIndex >= 0 ? approvals[existingIndex] : undefined;
         const nextEntry: ApprovalEntry = {
